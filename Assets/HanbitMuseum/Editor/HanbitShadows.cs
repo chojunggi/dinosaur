@@ -9,7 +9,7 @@ namespace HanbitMuseum.EditorTools
     {
         const int N=2048;
         [MenuItem("Tools/Hanbit Museum/Rebake museum shadows")]
-        static void Bake()
+        internal static void Bake()
         {
             var museum=GameObject.Find("Hanbit Museum");
             if(!museum){Debug.LogWarning("Open MuseumHall first.");return;}

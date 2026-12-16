@@ -69,7 +69,7 @@ namespace HanbitMuseum.EditorTools
             if(!string.IsNullOrEmpty(status))EditorGUILayout.HelpBox(status,MessageType.Info);
             EditorGUILayout.LabelField("배치 후 Ctrl+S로 씬 저장  ·  Ctrl+Z로 취소",EditorStyles.miniLabel);
         }
-        static Bounds WorldBounds(GameObject go)
+        internal static Bounds WorldBounds(GameObject go)
         {
             bool any=false;
             Bounds all=new Bounds();

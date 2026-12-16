@@ -29,8 +29,18 @@ namespace HanbitMuseum.EditorTools
         [InitializeOnLoadMethod]
         static void Init()
         {
-            if (!Application.isBatchMode && File.Exists("HanbitMuseumFirstOpen.txt"))
-                EditorApplication.delayCall += FirstOpen;
+            if (Application.isBatchMode || !File.Exists("HanbitMuseumFirstOpen.txt")) return;
+            EditorApplication.delayCall += FirstOpen;
+            EditorSceneManager.sceneOpened += (scene, mode) =>
+            {
+                if (scene.path == SceneFile && mode == OpenSceneMode.Single)
+                    EditorApplication.delayCall += UpgradeHall;
+            };
+        }
+        static void UpgradeHall()
+        {
+            if (!EditorApplication.isCompiling && !EditorApplication.isUpdating)
+                TrexInstaller.UpgradeOpenHall();
         }
         static void FirstOpen()
         {
@@ -39,7 +49,12 @@ namespace HanbitMuseum.EditorTools
                 EditorApplication.delayCall += FirstOpen;
                 return;
             }
-            if(File.Exists(SceneFile) || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if(EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if(File.Exists(SceneFile))
+            {
+                UpgradeHall();
+                return;
+            }
             if(SceneManager.GetActiveScene().isDirty || !string.IsNullOrEmpty(SceneManager.GetActiveScene().path)) return;
             Build();
         }
@@ -48,7 +63,11 @@ namespace HanbitMuseum.EditorTools
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode) return;
             if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
-            if(File.Exists(SceneFile))EditorSceneManager.OpenScene(SceneFile);
+            if(File.Exists(SceneFile))
+            {
+                EditorSceneManager.OpenScene(SceneFile);
+                TrexInstaller.UpgradeOpenHall();
+            }
             else Build();
         }
         [MenuItem("Tools/Hanbit Museum/Build fresh copy")]
@@ -199,6 +218,7 @@ namespace HanbitMuseum.EditorTools
             cam.clearFlags=CameraClearFlags.SolidColor;cam.backgroundColor=new Color(.65f,.84f,1);
             view.AddComponent<AudioListener>();
             var walk=player.AddComponent<HanbitWalk>();walk.eyes=view.transform;walk.eyeHeight=1.16f;
+            TrexInstaller.Install(museum.transform, dir);
             var path=dir+"/MuseumHall.unity";
             AssetDatabase.SaveAssets();
             if(!EditorSceneManager.SaveScene(scene,path)) throw new IOException("Scene save failed: "+path);
