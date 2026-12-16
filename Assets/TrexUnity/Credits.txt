@@ -1,0 +1,7 @@
+Animated Tyrannosaurus Rex Dinosaur Running Loop
+by LasquetiSpice (Sketchfab)
+https://sketchfab.com/3d-models/animated-tyrannosaurus-rex-dinosaur-running-loop-38007d947ae74dea83988cb0b08ee053
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Changes for this version — GLB converted to FBX with Blender, animations baked at 30 fps, material simplified and texture maps supplied separately with new filenames.
+Revision 2 uses the texture orientation from the original embedded images. Occlusion was extracted from the red channel.
