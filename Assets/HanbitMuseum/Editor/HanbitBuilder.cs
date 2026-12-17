@@ -50,13 +50,17 @@ namespace HanbitMuseum.EditorTools
                 return;
             }
             if(EditorApplication.isPlayingOrWillChangePlaymode) return;
-            if(File.Exists(SceneFile))
-            {
-                UpgradeHall();
-                return;
-            }
-            if(SceneManager.GetActiveScene().isDirty || !string.IsNullOrEmpty(SceneManager.GetActiveScene().path)) return;
-            Build();
+            var scene=SceneManager.GetActiveScene();
+            if(!scene.IsValid() || !scene.isLoaded || scene.isDirty || SceneManager.sceneCount!=1) return;
+            if(scene.path==SceneFile) { UpgradeHall(); return; }
+            if(!string.IsNullOrEmpty(scene.path)) return;
+            // Never displace another project scene or a visitor's unsaved objects.
+            foreach(var root in scene.GetRootGameObjects())
+                if(root.transform.childCount!=0 ||
+                    !(root.name=="Main Camera" && root.GetComponent<Camera>() ||
+                      root.name=="Directional Light" && root.GetComponent<Light>())) return;
+            if(File.Exists(SceneFile)) EditorSceneManager.OpenScene(SceneFile);
+            else Build();
         }
         [MenuItem("Tools/Hanbit Museum/Open or create hall")]
         public static void Open()
@@ -230,3 +234,4 @@ namespace HanbitMuseum.EditorTools
         }
     }
 }
+

@@ -25,6 +25,15 @@ namespace HanbitMuseum
             yaw = transform.eulerAngles.y;
             pitch = Mathf.DeltaAngle(0f,eyes.localEulerAngles.x);
         }
+        public void ReturnToHall()
+        {
+            pad=look=-1;
+            wasDown=false;
+            stick=Vector2.zero;
+            ResetView();
+            transform.rotation=Quaternion.Euler(0,yaw,0);
+            eyes.localRotation=Quaternion.Euler(pitch,0,0);
+        }
         private void ResetView()
         {
             cc.enabled = false;
@@ -124,3 +133,4 @@ namespace HanbitMuseum
         }
     }
 }
+

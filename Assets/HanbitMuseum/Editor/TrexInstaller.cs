@@ -141,7 +141,7 @@ namespace HanbitMuseum.EditorTools
             importer.SaveAndReimport();
         }
 
-        static void FitToStand(Transform holder, GameObject rex)
+        internal static void FitToStand(Transform holder, GameObject rex)
         {
             // Align the actual FBX skeleton before measuring it, independent of FBX axes.
             var bones = rex.GetComponentsInChildren<Transform>();
@@ -168,7 +168,7 @@ namespace HanbitMuseum.EditorTools
 
         // The provided roar take briefly drives the left toes below the platform.
         // Sample the imported clip once in the editor instead of skinning on the CPU in Play.
-        static float[] MeasureLift(GameObject rex, SkinnedMeshRenderer body, AnimationClip roar, float floor)
+        internal static float[] MeasureLift(GameObject rex, SkinnedMeshRenderer body, AnimationClip roar, float floor)
         {
             int frames = Mathf.Max(1, Mathf.RoundToInt(roar.frameRate * roar.length));
             var lift = new float[frames + 1];
@@ -181,7 +181,7 @@ namespace HanbitMuseum.EditorTools
                     roar.SampleAnimation(rex, roar.length * i / frames);
                     body.BakeMesh(mesh, false);
                     mesh.GetVertices(vertices);
-                    var world = body.transform.localToWorldMatrix;
+                    var world = Matrix4x4.TRS(body.transform.position,body.transform.rotation,Vector3.one);
                     float lowest = floor;
                     foreach (var point in vertices)
                         lowest = Mathf.Min(lowest, world.MultiplyPoint3x4(point).y);
@@ -256,3 +256,4 @@ namespace HanbitMuseum.EditorTools
         }
     }
 }
+

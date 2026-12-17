@@ -80,10 +80,11 @@ namespace HanbitMuseum.EditorTools
                 {
                     var mesh=new Mesh();
                     try {
-                        skin.BakeMesh(mesh,false);
+                        // In this editor BakeMesh(false) already includes the FBX transform scale.
+                          skin.BakeMesh(mesh,false);
                         foreach(Vector3 local in mesh.vertices)
                         {
-                            var p=skin.transform.TransformPoint(local);
+                            var p=skin.transform.position+skin.transform.rotation*local;
                             if(!any)all=new Bounds(p,Vector3.zero);else all.Encapsulate(p);
                             any=true;
                         }
@@ -152,3 +153,4 @@ namespace HanbitMuseum.EditorTools
         }
     }
 }
+
