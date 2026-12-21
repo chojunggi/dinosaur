@@ -1,4 +1,5 @@
 Shader "Hanbit/Sky" {
+Properties { _Clouds("Sky",2D)="white"{} }
 SubShader {
     Tags {"Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox"}
     Cull Off ZWrite Off

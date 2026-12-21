@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<g font-family="Noto Sans CJK KR" font-weight="bold" fill="#ffffff">
+<rect width="1024" height="256" fill="#076454"/>
+<rect x="10" y="10" width="1004" height="236" rx="16" fill="none" stroke="white" stroke-width="6"/>
+<path d="M95 138Q156 69 211 138T327 138 M95 174Q156 105 211 174T327 174" fill="none" stroke="#9adedb" stroke-width="16"/>
+<text x="370" y="145" font-size="108">한강공원</text><text x="379" y="211" font-size="47">Hangang Park</text>
+<path d="M850 121h106m-42-40 42 40-42 40" stroke="white" stroke-width="17" fill="none"/>
+<rect y="256" width="1024" height="256" fill="#215a93"/>
+<rect x="9" y="265" width="1006" height="238" rx="16" fill="none" stroke="white" stroke-width="6"/>
+<text x="53" y="415" font-size="114">한 빛 대 교</text><text x="63" y="477" font-size="44">Hanbit Bridge</text>
+<text x="706" y="455" font-size="148">↑</text>
+<rect y="512" width="1024" height="256" fill="#14556b"/>
+<text x="52" y="655" font-size="104">선착장</text><text x="60" y="726" font-size="48">River Ferry</text>
+<path fill="none" stroke="#fff" stroke-width="14" d="M651 665h271l-38 43H694zM705 662v-57h134l33 57M768 603v-37"/>
+<rect y="768" width="1024" height="256" fill="#293c3f"/>
+<text x="40" y="931" font-size="121">한빛로</text><text x="435" y="930" font-size="75">Hanbit-ro</text>
+</g></svg>

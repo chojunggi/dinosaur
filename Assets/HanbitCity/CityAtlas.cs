@@ -27,8 +27,8 @@ namespace Hanbit.City
             using(var stream=new BufferedStream(zip,65536))
             using(var r=new BinaryReader(stream))
             {
-                if(new string(r.ReadChars(4))!="HBC1" || r.ReadUInt16()!=Size)
-                    throw new InvalidDataException("Expected Hanbit HBC1");
+                if(new string(r.ReadChars(4))!="HBC2" || r.ReadUInt16()!=Size)
+                    throw new InvalidDataException("Expected Hanbit HBC2");
                 templates=new Block[r.ReadUInt16()];
                 for(int i=0;i<templates.Length;i++){
                     var block=templates[i]=new Block();
@@ -48,6 +48,10 @@ namespace Hanbit.City
             var pixels=new Color32[map.Length];
             for(int j=0;j<map.Length;j++){
                 int t=map[j];
+                if(t>=37){
+                    int z=j/Size-Half,x=j%Size-Half;
+                    t=z>=-1?(x==0?27:26):z==-2?22:6;
+                }
                 pixels[j]=t<6?new Color32(162,187,188,255):t<12?new Color32(83,116,148,255):
                     t<17?new Color32(219,215,193,255):t<19?new Color32(139,184,117,255):
                     t<22?new Color32(63,123,96,255):t<26?new Color32(142,188,121,255):
@@ -62,14 +66,16 @@ namespace Hanbit.City
             int count=r.ReadUInt16(),size=r.ReadInt32();
             if(count==0)return null;
             var p=new Vector3[count];var n=new Vector3[count];var c=new Color32[count];
+            var uv=new Vector2[count];
             var indices=new int[size];
             for(int j=0;j<count;j++){
                 p[j]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
                 n[j]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
                 c[j]=new Color32(r.ReadByte(),r.ReadByte(),r.ReadByte(),r.ReadByte());
+                uv[j]=new Vector2(r.ReadUInt16()/65535f,r.ReadUInt16()/65535f);
             }
             for(int j=0;j<size;j++)indices[j]=r.ReadUInt16();
-            var mesh=new Mesh{name=title,vertices=p,normals=n,colors32=c,triangles=indices};
+            var mesh=new Mesh{name=title,vertices=p,normals=n,colors32=c,uv=uv,triangles=indices};
             mesh.UploadMeshData(true);
             meshes.Add(mesh);
             return mesh;

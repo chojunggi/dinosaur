@@ -15,12 +15,14 @@ def cross(a,b):return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[
 def unit(a):
     d=sqrt(sum(x*x for x in a))
     return tuple(x/d for x in a)
-def face(p,c,k=0,lod=1):
+def face(p,c,k=0,lod=1,uv=None):
     n=unit(cross(sub(p[1],p[0]),sub(p[2],p[0])))
-    v=[(*a,*n,*bytes.fromhex(c),k) for a in p]
+    if uv is None:uv=[(0,0)]*len(p)
+    v=[(*a,*n,*bytes.fromhex(c),k,round(u*65535),round(v*65535)) for a,(u,v) in zip(p,uv)]
     if lod>=0:near.append(v)
     if lod!=0:far.append(v)
 def slab(x,z,w,d,y,c,k=0,lod=1):
+    if not k:k={road:3,'c1c6bb':4,grass:5,'dfd6c3':4,sand:4,'b06855':9}.get(c,0)
     a,b=x-w/2,x+w/2; f,g=z-d/2,z+d/2
     face([(a,y,f),(a,y,g),(b,y,g),(b,y,f)],c,k,lod)
 def hit(x,z,w,d):hits.append((x-w/2,z-d/2,x+w/2,z+d/2))
@@ -212,9 +214,11 @@ for i in (-1,1):
 points=[('Riverside',-278,-332,23,6),('Skyline',-348,-665,32,27),
         ('Bridge',0,-283,0,-6),('Museum',0,-1465,0,-3),
         ('Spire',600,492,0,-36),('Observatory',-800,1228,0,-28),
-        ('Dome',-1800,-895,0,-10),('East',7200,-352,0,-3),('West',-7000,348,180,-3)]
+        ('Dome',-1800,-895,0,-10),('East',7200,-352,0,-3),('West',-7000,348,180,-3),
+        ('Market',-238,-413,150,-3),('Promenade',-347,-315,79,0),('Marina',-226,-306,46,1)]
 special={(3,3):'needle',(-4,7):'lookout',(-9,-4):'dome',(0,-7):'museum'}
 def tile(x,z):
+    if (x,z) in waterfront:return waterfront[x,z]
     if abs(z)<2:return ('coral' if BRIDGES.index(x)%2==0 else 'blue')+str(z) if x in BRIDGES else 'water'
     if abs(z)==2:return 'bank%d%d'%(1 if z>0 else -1,x in BRIDGES)
     if (x,z) in special:return special[x,z]
@@ -225,10 +229,14 @@ def tile(x,z):
     if any((x-i)**2+(z-j)**2 < r*r for i,j,r in [(2,6,4),(-11,-5,3),(20,-21,6),(41,10,5),(-25,25,6),(-39,-27,4),(1,-17,6)]):
         return 'office'+str(rnd.randrange(6))
     return ('apt'+str(rnd.randrange(6))) if abs(z)<5 or sin(x*.45)+cos(z*.4)+rnd.random()>.6 else 'local'+str(rnd.randrange(5))
+# Twenty-five map cells including ten river tiles and the bridge.
+waterfront={}
+from HanbitBank import build
+build(globals())
 def bake():
     data=io.BytesIO()
     def put(fmt,*values):data.write(struct.pack('<'+fmt,*values))
-    put('4sHH',b'HBC1',N,len(blocks))
+    put('4sHH',b'HBC2',N,len(blocks))
     for near,far,hits in blocks.values():
         put('H',len(hits))
         for rect in hits:put('4f',*rect)
@@ -238,7 +246,7 @@ def bake():
                 n=len(verts);verts.extend(f);idx.extend([n,n+1,n+2])
                 if len(f)==4:idx.extend([n,n+2,n+3])
             put('HI',len(verts),len(idx))
-            for v in verts:put('6f4B',*v)
+            for v in verts:put('6f4B2H',*v)
             put(str(len(idx))+'H',*idx)
     names=list(blocks)
     for z in range(-62,63):

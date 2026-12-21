@@ -6,7 +6,7 @@ raw=io.BytesIO(gzip.decompress(Path('Assets/HanbitCity/Hanbit.bytes').read_bytes
 def get(fmt):
     return struct.unpack('<'+fmt,raw.read(struct.calcsize('<'+fmt)))
 tag,n,count=get('4sHH')
-assert tag==b'HBC1' and n==125 and count==37
+assert tag==b'HBC2' and n==125 and count==55
 bounds=[];meshes=[]
 for t in range(count):
     bounds.append([get('4f') for _ in range(get('H')[0])])
@@ -17,15 +17,20 @@ for t in range(count):
         vertices,indices=get('HI')
         assert indices%3==0
         for v in range(vertices):
-            x,y,z,nx,ny,nz,r,g,b,k=get('6f4B')
+            x,y,z,nx,ny,nz,r,g,b,k,u,v=get('6f4B2H')
             assert abs(x)<250 and abs(z)<250 and -6<y<550
-            assert abs(nx*nx+ny*ny+nz*nz-1)<1e-5 and k in (0,1,2)
+            assert abs(nx*nx+ny*ny+nz*nz-1)<1e-5 and k<=10
         assert all(i<vertices for i in get(str(indices)+'H'))
         lod.append(indices//3)
     assert bool(lod[0])==bool(lod[1])==(t!=26)
     meshes.append(lod)
 grid=raw.read(n*n)
 assert len(grid)==n*n and max(grid)<count
+for j in range(-62,63):
+    for i in range(-62,63):
+        value=grid[(j+62)*n+i+62]
+        if value>=37:assert -2<=i<=2 and -4<=j<=0
+        if -2<=i<=2 and -4<=j<=0:assert value>=37 or value==26
 def at(i,j):return grid[(j+62)*n+i+62]
 def clear(x,z):
     if abs(x)>12499 or abs(z)>12499:return False
@@ -39,7 +44,7 @@ for _ in range(stops):
     x,z,yaw,pitch=get('4f')
     assert clear(x,z),name
 assert not raw.read(1)
-assert stops==9
+assert stops==12
 bridges=0
 for i in range(-62,63):
     if at(i,0)!=26:

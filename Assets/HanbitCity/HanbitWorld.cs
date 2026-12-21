@@ -38,6 +38,9 @@ namespace Hanbit.City
             view.allowHDR=false;view.useOcclusionCulling=false;
             stone=new Material(cityShader){enableInstancing=SystemInfo.supportsInstancing};
             water=new Material(riverShader);sky=new Material(skyShader);
+            foreach(string key in new[]{"Market","Zelkova","Surfaces","Signs"})
+                stone.SetTexture("_"+key,Resources.Load<Texture2D>("HanbitBank/"+key));
+            sky.SetTexture("_Clouds",Resources.Load<Texture2D>("HanbitBank/Clouds"));
             oldSky=RenderSettings.skybox;RenderSettings.skybox=sky;
             pool=new GameObject("Hanbit | streamed blocks").transform;
             var plane=GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -249,7 +252,7 @@ namespace Hanbit.City
                 GUI.color=color;
                 for(int j=0;j<atlas.stops.Length;j++){
                     var a=atlas.stops[j];
-                    if(GUI.Button(new Rect(x+424+(j%2)*139,y+66+65*(j/2),130,54),a.label))Jump(j);
+                    if(GUI.Button(new Rect(x+424+(j%2)*139,y+61+53*(j/2),130,47),a.label))Jump(j);
                 }
             }
             GUI.matrix=old;
