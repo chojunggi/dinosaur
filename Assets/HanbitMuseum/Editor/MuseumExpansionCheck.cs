@@ -85,6 +85,9 @@ namespace HanbitMuseum.EditorTools
             var rotation=t.localRotation;
             var scale=t.localScale;
             var material=body.sharedMaterial;
+            var riverSkin=Resources.Load<Material>("RiverVisit/OliveSkin");
+            if(!riverSkin || !material || material==riverSkin)
+                throw new Exception("Expected separate hall and river skins.");
             var mesh=body.sharedMesh;
             var root=body.rootBone;
             var bones=body.bones;
@@ -94,11 +97,12 @@ namespace HanbitMuseum.EditorTools
                 {
                     museum.OpenRiver();
                     if(!museum.AtRiver || museum.River.Specimen!=body || !body.enabled || !body.gameObject.activeInHierarchy ||
-                       body.sharedMaterial!=material || body.sharedMesh.blendShapeCount!=56)
+                       body.sharedMaterial!=riverSkin || body.sharedMesh.blendShapeCount!=56)
                         throw new Exception("River must use the main hall T-Rex.");
                 }
                 finally { museum.CloseRiver(); }
                 if(!body.enabled || !body.gameObject.activeInHierarchy || body.sharedMesh!=mesh || body.rootBone!=root ||
+                   body.sharedMaterial!=material ||
                    !System.Linq.Enumerable.SequenceEqual(body.bones,bones) || t.parent!=parent ||
                    t.localPosition!=position || t.localRotation!=rotation || t.localScale!=scale)
                     throw new Exception("Hall T-Rex was not restored.");

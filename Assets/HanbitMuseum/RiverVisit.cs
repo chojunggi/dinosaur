@@ -14,6 +14,7 @@ namespace HanbitMuseum
         Camera view;
         SkinnedMeshRenderer rex;
         Mesh motionMesh, originalMesh;
+        Material riverSkin, originalSkin;
         Transform originalParent, originalRoot;
         Transform[] originalBones;
         Bounds originalBounds;
@@ -85,14 +86,14 @@ namespace HanbitMuseum
             fill.intensity=.37f;
             fill.color=new Color(.75f,.86f,1);
 
+            riverSkin=Load<Material>(Folder+"OliveSkin");
             motionMesh=Load<Mesh>(Folder+"OliveRex");
             if(motionMesh.blendShapeCount!=weights.Length)
                 throw new System.InvalidOperationException("Unexpected river animation frame count");
             BuildActions();
         }
 
-        // Both roots are inactive during the move. Keep the hall's renderer and
-        // material. Only the outdoor actions require the baked animation mesh.
+        // Borrow the hall renderer while both roots are inactive. Restore its skin on return.
         internal void Borrow(SkinnedMeshRenderer body)
         {
             if(rex || !body || body.gameObject.activeInHierarchy)
@@ -104,6 +105,7 @@ namespace HanbitMuseum
             originalRotation=t.localRotation;
             originalScale=t.localScale;
             originalMesh=body.sharedMesh;
+            originalSkin=body.sharedMaterial;
             originalRoot=body.rootBone;
             originalBones=body.bones;
             originalBounds=body.localBounds;
@@ -113,6 +115,7 @@ namespace HanbitMuseum
             body.rootBone=null;
             body.bones=System.Array.Empty<Transform>();
             body.sharedMesh=motionMesh;
+            body.sharedMaterial=riverSkin;
             body.localBounds=new Bounds(new Vector3(0,3,0),new Vector3(14,6.4f,7));
         }
 
@@ -126,6 +129,7 @@ namespace HanbitMuseum
             t.localRotation=originalRotation;
             t.localScale=originalScale;
             rex.sharedMesh=originalMesh;
+            rex.sharedMaterial=originalSkin;
             rex.bones=originalBones;
             rex.rootBone=originalRoot;
             rex.localBounds=originalBounds;
