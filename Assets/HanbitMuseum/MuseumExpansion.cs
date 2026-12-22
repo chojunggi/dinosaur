@@ -200,7 +200,7 @@ namespace HanbitMuseum
 
         public void Travel(int destination)
         {
-            if(destination<0 || destination>2 || AtRiver || Aquarium.Opening) return;
+            if(FeedingInHall || destination<0 || destination>2 || AtRiver || Aquarium.Opening) return;
             if(Arrival && Arrival.Guided) Arrival.Skip();
             if(Marine)
             {
@@ -250,9 +250,19 @@ namespace HanbitMuseum
         public RiverVisit River { get; private set; }
         public bool AtRiver => River && River.gameObject.activeSelf;
 
+        public bool FeedingInHall => HallRex && HallRex.Feeding;
+
+        public void FeedInHall()
+        {
+            if(AtRiver || Inside || UsingTools || Aquarium.Opening || !HallRex ||
+               (Arrival && Arrival.Guided)) return;
+            Nearby=-1;
+            HallRex.Feed(visitor,hallView);
+        }
+
         public void OpenRiver()
         {
-            if(Aquarium.Opening || AtRiver || Inside || !HallRex || !HallRex.body) return;
+            if(FeedingInHall || Aquarium.Opening || AtRiver || Inside || !HallRex || !HallRex.body) return;
             if(Arrival && Arrival.Guided) Arrival.Skip();
             if(!River)
             {
@@ -316,7 +326,17 @@ namespace HanbitMuseum
                 }
                 return;
             }
+            if(FeedingInHall)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape)) HallRex.EndFeed();
+                return;
+            }
             if(UsingTools) return;
+            if(!Inside && !AtRiver && Input.GetKeyDown(KeyCode.F))
+            {
+                FeedInHall();
+                return;
+            }
             if(AtRiver)
             {
                 if(River.Feeding)

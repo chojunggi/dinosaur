@@ -81,6 +81,12 @@ namespace HanbitMuseum
                 if(Button(w-175,16,157,"건너뛰기",false,18)) museum.Arrival.Skip();
                 return;
             }
+            if(museum.FeedingInHall)
+            {
+                Caption(new Rect(w/2-234,h-62,310,43),museum.HallRex.FeedHint);
+                if(Button(w/2+82,h-62,152,"그만두기",true)) museum.HallRex.EndFeed();
+                return;
+            }
             if(museum.Aquarium.Opening)
             {
                 Fill(new Rect(0,0,w,h),new Color(.01f,.06f,.1f,museum.Aquarium.Fade));
@@ -128,11 +134,14 @@ namespace HanbitMuseum
             { OpenKit(); return; }
             if(!museum.Inside)
             {
+                if(museum.HallRex && Button(w-232,h-65,214,Application.isMobilePlatform?
+                    "티라노 먹이 주기":"티라노 먹이 주기  F",true))
+                { museum.FeedInHall(); return; }
                 var tip=new Rect(w/2-323,h-65,646,43);
                 Fill(tip,ink);
                 type.fontSize=17;
                 type.normal.textColor=Color.white;
-                GUI.Label(tip,"WASD  이동      드래그  둘러보기      1~4  관람 위치      Space  포효",type);
+                GUI.Label(tip,Application.isMobilePlatform ? "왼쪽 드래그 이동     오른쪽 드래그 둘러보기     티라노 터치 포효" : "WASD  이동      드래그  둘러보기      1~4  관람 위치      Space  포효",type);
                 return;
             }
             if(tour.IsFeeding)
