@@ -6,7 +6,6 @@ namespace HanbitMuseum
     // Local +Z points into the lobby. The tank faces +Z in the ocean exhibit.
     internal sealed class Aquarium
     {
-        static readonly Vector3 Entrance = new Vector3(-20, .03f, 14);
         readonly Material navy, teal, light, brass, tile, glass;
         readonly Transform[] leaves = new Transform[2];
         Transform gallery;
@@ -14,7 +13,7 @@ namespace HanbitMuseum
         float start;
         public float Fade => Opening ? Mathf.SmoothStep(0,1,(Time.unscaledTime-start-.62f)/.32f) : 0;
 
-        public Aquarium(Transform park, Font font, List<Material> owned)
+        public Aquarium(Transform lobby, List<Material> owned)
         {
             Material Finish(int rgb, float glow=0)
             {
@@ -33,21 +32,9 @@ namespace HanbitMuseum
             brass=Finish(0xe2b773,.65f);
             glass=new Material(Resources.Load<Shader>("HanbitTankGlass"));
             owned.Add(glass);
-            var lobby=new GameObject("한강 아쿠아리움").transform;
-            lobby.SetParent(park,false);
-            lobby.localPosition=Entrance;
-            Box(lobby,navy,0,3,4,10,6,6);
-            Box(lobby,teal,0,1.6f,.95f,3.4f,3.2f,.05f);
-            Box(lobby,navy,0,4.6f,.5f,10,2.8f,1);
-            Box(lobby,brass,0,6,3.5f,10.3f,.13f,7.3f);
-            Box(lobby,teal,0,3.24f,-.45f,9.8f,.18f,1.25f);
-            Box(lobby,light,0,3.15f,-1.05f,9.7f,.05f,.06f);
             for(int i=0;i<2;i++)
             {
                 int s=2*i-1;
-                Box(lobby,teal,s*3.3f,1.6f,.6f,3.4f,3.2f,1);
-                for(int j=0;j<5;j++)
-                    Box(lobby,navy,s*(1.7f+j*.8f),1.6f,.04f,.12f,3.2f,.22f);
                 Box(lobby,light,s*1.6f,1.56f,-.08f,.06f,3.12f,.06f);
                 var leaf=new GameObject("Sliding door").transform;
                 leaf.SetParent(lobby,false);
@@ -58,20 +45,6 @@ namespace HanbitMuseum
                 Box(leaf,light,0,.65f,-.08f,1.42f,.04f,.02f);
             }
             Slide(0);
-            void Sign(string title,float y,float size)
-            {
-                var t=new GameObject(title).AddComponent<TextMesh>();
-                t.transform.SetParent(lobby,false);
-                t.transform.localPosition=new Vector3(0,y,-.05f);
-                t.font=font;
-                t.GetComponent<Renderer>().sharedMaterial=font.material;
-                t.anchor=TextAnchor.MiddleCenter;
-                t.fontSize=96;
-                t.characterSize=size;
-                t.text=title;
-            }
-            Sign("한강 아쿠아리움",4.98f,.105f);
-            Sign("BLUE  WHALE     /     흰수염고래",4.04f,.044f);
         }
 
         static void Box(Transform root, Material finish,float x,float y,float z,float w,float h,float d)
@@ -84,24 +57,10 @@ namespace HanbitMuseum
             part.GetComponent<Renderer>().sharedMaterial=finish;
         }
 
-        public bool Blocks(Vector3 p)
-        {
-            var v=p-Entrance;
-            return Mathf.Abs(v.x)<5.3f && v.z>-.5f && v.z<7.3f;
-        }
-
-        public bool InReach(Transform eye)
-        {
-            var v=Entrance-eye.position;
-            v.y=0;
-            return !Opening && eye.position.y<2.2f && v.z>0 && Mathf.Abs(v.x)<1.85f &&
-                v.sqrMagnitude<=12.25f && Vector3.Dot(eye.forward,v.normalized)>.4f;
-        }
-
         void Slide(float t)
         {
-            leaves[1].localPosition=Vector3.right*(.8f+t*1.57f);
-            leaves[0].localPosition=-leaves[1].localPosition;
+            leaves[1].localPosition=new Vector3(.8f+t*1.57f,0,-.27f);
+            leaves[0].localPosition=new Vector3(-.8f-t*1.57f,0,-.27f);
         }
         public void Open() { Opening=true; start=Time.unscaledTime; }
         public bool Tick()

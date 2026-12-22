@@ -76,33 +76,33 @@ namespace HanbitMuseum
         }
         void Draw(float w,float h)
         {
+            if(museum.Aquarium.Opening)
+            {
+                Fill(new Rect(0,0,w,h),new Color(.01f,.06f,.1f,museum.Aquarium.Fade));
+                return;
+            }
             if(museum.AtRiver)
             {
-                var aquarium=museum.River.Aquarium;
-                if(aquarium.Opening)
+                var river=museum.River;
+                float row=h-62;
+                if(river.Feeding)
                 {
-                    Fill(new Rect(0,0,w,h),new Color(.01f,.06f,.1f,aquarium.Fade));
+                    Button(w/2-240,row,316,river.Message,true);
+                    if(Button(w/2+82,row,158,"그만두기")) river.ToggleFood();
                     return;
-                }
-                if(Button(800,16,186,"아쿠아리움 앞")) museum.River.EntranceView();
-                if(museum.River.AtEntrance)
-                {
-                    if(Button(w/2-149,h*.66f,298,Application.isMobilePlatform?
-                        "아쿠아리움 문 열기":"아쿠아리움 문 열기   [E]",true,21))
-                        museum.OpenAquariumDoor();
                 }
                 if(Button(642,16,150,"탐험 도구",true)) { OpenKit(); return; }
                 if(Button(18,16,174,museum.FromHall?"본관으로":"공룡관으로",true)) { museum.CloseRiver(); return; }
                 if(Button(198,16,140,"전체 보기")) museum.River.Overview();
                 if(Button(344,16,140,"발밑 보기")) museum.River.Near();
                 if(Button(490,16,140,"한강 조망")) museum.River.Deck();
-                var bar=new Rect(w/2-350,h-62,700,43);
-                Fill(bar,ink);
-                type.fontSize=18;
-                type.normal.textColor=gold;
-                GUI.Label(bar,museum.River.AtEntrance ? "한강 아쿠아리움   ·   흰수염고래 전시관" : Application.isMobilePlatform
-                    ? "티라노사우루스  ·  약 12 m      |      왼쪽 드래그 이동     오른쪽 드래그 둘러보기"
-                    : "티라노사우루스  ·  약 12 m      |      WASD / 방향키 이동     드래그 둘러보기",type);
+                float x0=w/2-302;
+                bool mobile=Application.isMobilePlatform;
+                if(Button(x0,row,146,river.Walking?"정지":mobile?"걷기":"걷기  G",river.Walking)) river.ToggleWalk();
+                if(Button(x0+152,row,146,mobile?"먹이 주기":"먹이 주기  F",true)) river.ToggleFood();
+                if(Button(x0+304,row,146,river.Calling?"멈추기":mobile?"포효":"포효  R",river.Calling)) river.ToggleRoar();
+                if(Button(x0+456,row,146,mobile?"점프":"점프  Space")) river.Jump();
+                if(river.Message!=null) Caption(new Rect(w/2-224,68,448,40),river.Message);
                 return;
             }
             if(museum.LabelPoint(out var point))
@@ -112,17 +112,13 @@ namespace HanbitMuseum
                 if(Button(bx,by,162,"실물 보기",true,22)) { museum.OpenRiver(); return; }
             }
             int door=museum.Nearby;
-            if(door>=0 && Button(w/2-134,h*.64f,268,(door==0?"공룡관 입장":door==1?"해양생물관 입장":"본관으로 돌아가기")+"    [E]",true))
-            { museum.Travel(door); return; }
+            if(door>=0 && Button(w/2-134,h*.64f,268,(door==0?"공룡관 입장":door==1?"아쿠아리움 문 열기":"본관으로 돌아가기")+"    [E]",true))
+            { museum.UseDoor(); return; }
             if(Button(w-106,16,90,collapsed?"메뉴":"접기",false,17)) collapsed=!collapsed;
             if(collapsed)return;
             if(Button(18,16,132,"한빛 본관",!museum.Inside)){if(museum.Inside)museum.Travel(2);return;}
             if(Button(153,16,130,"공룡관",museum.Inside&&!museum.Marine)){museum.Travel(0);return;}
-            if(museum.VisitingAquarium)
-            {
-                if(Button(286,16,152,"한강으로",true)){museum.ExitAquarium();return;}
-            }
-            else if(Button(286,16,152,"해양생물관",museum.Marine)){museum.Travel(1);return;}
+            if(Button(286,16,152,"아쿠아리움",museum.Marine)){museum.Travel(1);return;}
             if((!museum.Inside || !tour.IsFeeding) && Button(448,16,150,"탐험 도구",true))
             { OpenKit(); return; }
             if(!museum.Inside)
@@ -178,9 +174,9 @@ namespace HanbitMuseum
                 tour.ToggleCity();
             float y=h-110;
             float left=w/2-286;
-            if(Button(left,y,141,museum.VisitingAquarium?"수중 관찰":"처음 위치"))tour.GoTo(Park.View.Start);
+            if(Button(left,y,141,museum.Marine?"수중 관찰":"처음 위치"))tour.GoTo(Park.View.Start);
             if(Button(left+144,y,141,museum.Marine?"아래에서":"발밑 보기"))tour.GoTo(Park.View.Feet);
-            if(Button(left+288,y,141,museum.VisitingAquarium?"수조 앞":"전체 보기"))tour.GoTo(Park.View.Whole);
+            if(Button(left+288,y,141,museum.Marine?"수조 앞":"전체 보기"))tour.GoTo(Park.View.Whole);
             if(Button(left+432,y,141,"얼굴 관찰",tour.FaceView))tour.GoTo(Park.View.Face);
             y+=46;
             left=w/2-(museum.Marine?214:286);

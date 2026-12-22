@@ -4,7 +4,7 @@ using UnityEngine;
 namespace HanbitMuseum
 {
     // A third exhibit in the existing museum scene. No scene switch or persistent camera.
-    public sealed class RiverVisit : MonoBehaviour
+    public sealed partial class RiverVisit : MonoBehaviour
     {
         const string Folder="RiverVisit/";
         readonly List<Material> materials=new List<Material>();
@@ -15,7 +15,6 @@ namespace HanbitMuseum
         SkinnedMeshRenderer rex;
         bool savedFog, dragging;
         float yaw,pitch;
-        int previous=-1;
         Vector2 last, touchStart, stick;
         int moveFinger=-1, lookFinger=-1;
 
@@ -44,12 +43,8 @@ namespace HanbitMuseum
             part.transform.SetParent(transform,false);
             return part;
         }
-        internal Aquarium Aquarium { get; private set; }
-        public bool AtEntrance => Aquarium.InReach(view.transform);
-        public void EntranceView() => Spot(new Vector3(-20,1.2f,10.75f),new Vector3(-20,2.82f,14));
         public void Build()
         {
-            Aquarium=new Aquarium(transform,Load<Font>("NotoSansKR-Bold"),materials);
             var park=Copy("Park");
             foreach(var key in new[]{"Surfaces","Zelkova","Signs"})
                 park.SetTexture("_"+key,Load<Texture2D>("HanbitBank/"+key));
@@ -91,9 +86,10 @@ namespace HanbitMuseum
             rex=Part("티라노사우루스 • 12 m").AddComponent<SkinnedMeshRenderer>();
             rex.sharedMesh=Load<Mesh>(Folder+"OliveRex");
             rex.sharedMaterial=skin;
-            rex.localBounds=new Bounds(new Vector3(0,2.5f,0),new Vector3(13,5.4f,5));
+            rex.localBounds=new Bounds(new Vector3(0,3,0),new Vector3(14,6.4f,7));
             rex.transform.localPosition=new Vector3(-7,.029f,14.85f);
             rex.transform.localRotation=Quaternion.Euler(0,-13,0);
+            BuildActions();
         }
         void OnEnable()
         {
@@ -103,6 +99,7 @@ namespace HanbitMuseum
         void OnDisable()
         {
             RenderSettings.fog=savedFog;
+            if(food) StopActions();
             ClearInput();
         }
         void OnDestroy()
@@ -111,6 +108,7 @@ namespace HanbitMuseum
         }
         void Spot(Vector3 eye,Vector3 target)
         {
+            height=verticalSpeed=0;
             view.fieldOfView=62;
             view.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
             var e=view.transform.eulerAngles;
@@ -121,12 +119,23 @@ namespace HanbitMuseum
         public void Overview()
         {
             // Keep a child's eye height. Widen the framing on tall displays.
+            StopActions();
+            rex.transform.SetPositionAndRotation(new Vector3(-7,.029f,14.85f),Quaternion.Euler(0,-13,0));
             var target=new Vector3(-7.85f,2.65f,14.85f);
             float distance=8.45f;
             Spot(new Vector3(-7.35f,1.2f,14.85f-distance),target);
             view.fieldOfView=Mathf.Max(62, Camera.HorizontalToVerticalFieldOfView(85,Mathf.Max(.3f,view.aspect)));
         }
-        public void Near() => Spot(new Vector3(-7.8f,1.2f,12.15f),new Vector3(-10,3.1f,14.3f));
+        public void Near()
+        {
+            StopActions();
+            var t=rex.transform;
+            var offset=t.forward*2.95f;
+            var eye=t.position-offset;
+            eye.y=Eye;
+            if(eye.x>10 || eye.x< -29 || !Clear(eye)) eye+=2*offset;
+            Spot(eye,t.TransformPoint(-3,3.1f,0));
+        }
         public void Deck() => Spot(new Vector3(-25,6.4f,7.8f),new Vector3(-7,1.6f,17.2f));
 
         public bool Measuring { get; set; }
@@ -134,23 +143,21 @@ namespace HanbitMuseum
         public void Pet() => petUntil=Time.time+1.15f;
         void Update()
         {
-            if(Measuring) { ClearInput(); return; }
-            idleClock+=Time.deltaTime*(Time.time<petUntil ? 1.45f : 1f);
-            int count=rex.sharedMesh.blendShapeCount;
-            if(count>0)
+            if(Measuring) { ClearInput(); UpdateHands(0); return; }
+            float dt=Mathf.Min(Time.deltaTime,.08f);
+            moving=false;
+            Gravity(dt);
+            if(ToolMode || Feeding) ClearInput();
+            else
             {
-                float f=Mathf.Repeat(idleClock*2,count);
-                int i=(int)f;
-                if(previous!=i && previous>=0)
-                {
-                    rex.SetBlendShapeWeight(previous,0);
-                    rex.SetBlendShapeWeight((previous+1)%count,0);
-                }
-                rex.SetBlendShapeWeight(i,100*(1-(f-i)));
-                rex.SetBlendShapeWeight((i+1)%count,100*(f-i));
-                previous=i;
+                if(Input.GetKeyDown(KeyCode.Space)) Jump();
+                if(Input.GetKeyDown(KeyCode.F)) ToggleFood();
+                else if(Input.GetKeyDown(KeyCode.R)) ToggleRoar();
+                else if(Input.GetKeyDown(KeyCode.G)) ToggleWalk();
+                if(!Feeding) MoveVisitor();
             }
-            if(ToolMode || Aquarium.Opening) ClearInput(); else MoveVisitor();
+            AnimateRex(dt);
+            UpdateHands(dt);
         }
 
         void MoveVisitor()
@@ -209,10 +216,11 @@ namespace HanbitMuseum
             view.transform.rotation=Quaternion.Euler(pitch,yaw,0);
             axes=Vector2.ClampMagnitude(axes+stick,1);
             if(axes.sqrMagnitude<.001f) return;
+            moving=true;
             var step=Quaternion.Euler(0,yaw,0)*new Vector3(axes.x,0,axes.y)
                 *(3.25f*Mathf.Min(Time.deltaTime,.08f));
             var pos=view.transform.position;
-            pos.y=Mathf.MoveTowards(pos.y,1.2f,Time.deltaTime*4);
+            if(height==0) pos.y=Mathf.MoveTowards(pos.y,1.2f,Time.deltaTime*4);
             var next=pos;
             next.x=Mathf.Clamp(pos.x+step.x,-29,10);
             if(Clear(next)) pos.x=next.x;
@@ -225,9 +233,8 @@ namespace HanbitMuseum
         bool Clear(Vector3 p)
         {
             // Route around the animal, information board, benches and deck furniture.
-            if(Aquarium.Blocks(p)) return false;
             var q=rex.transform.InverseTransformPoint(p);
-            if(Mathf.Abs(q.x)<5.95f && Mathf.Abs(q.z)<(Mathf.Abs(q.x)<2.1f?2.15f:1.05f))
+            if(Overlaps(q))
                 return false;
             if(Mathf.Abs(p.x+14.24f)<.52f && Mathf.Abs(p.z-7.87f)<1.84f) return false;
             if(Mathf.Abs(p.x+21.75f)<.98f && Mathf.Abs(p.z-7.58f)<1.08f) return false;

@@ -15,7 +15,8 @@ namespace HanbitMuseum
         public Font Letters { get; private set; }
         readonly List<GameObject> hall = new List<GameObject>();
         readonly List<Material> finishes = new List<Material>();
-        readonly Transform[] gates = new Transform[4];
+        readonly Transform[] gates = new Transform[3];
+        internal Aquarium Aquarium { get; private set; }
         HanbitWalk visitor;
         float cooldown;
         Transform rexLabel;
@@ -87,15 +88,14 @@ namespace HanbitMuseum
                 finishes.Add(m);
             }
             gates[0]=Door(new Vector3(-20.65f,0,2),-90,"공룡관","01    DINOSAURS",2);
-            gates[1]=Door(new Vector3(20.65f,0,2),90,"해양생물관","02    OCEAN",1);
+            gates[1]=Door(new Vector3(20.65f,0,2),90,"아쿠아리움","02    AQUARIUM",1,true);
+            Aquarium=new Aquarium(gates[1],finishes);
             gates[2]=Door(new Vector3(-11,0,43.4f),0,"본관","HANBIT    MUSEUM",2);
-            gates[3]=Door(new Vector3(18,0,15),90,"본관","HANBIT    MUSEUM",1);
             gates[2].gameObject.SetActive(false);
-            gates[3].gameObject.SetActive(false);
             gameObject.AddComponent<MuseumAnimals>();
         }
 
-        Transform Door(Vector3 position,float yaw,string title,string english,int color)
+        Transform Door(Vector3 position,float yaw,string title,string english,int color,bool sliding=false)
         {
             var gate=new GameObject(title+" · "+english).transform;
             gate.SetParent(transform,false);
@@ -129,6 +129,7 @@ namespace HanbitMuseum
             for(int side=-1;side<=1;side+=2)
             {
                 Panel("Brass",side*1.82f,1.75f,-.18f,.08f,3.5f,.1f,3);
+                if(sliding) continue;
                 Panel("Leaf",side*.84f,1.66f,-.17f,1.61f,3.3f,.09f,color);
                 Panel("Inset",side*.84f,2.15f,-.23f,1.18f,1.74f,.03f,0);
                 Panel("Handle",side*.2f,1.31f,-.28f,.07f,.77f,.13f,3);
@@ -159,86 +160,42 @@ namespace HanbitMuseum
             }
             var sky=hall.Find(x=>x.name=="Summer sky");
             if(sky) Instantiate(sky,gallery,false).transform.localScale=Vector3.one*240;
-            gates[2].SetParent(gallery,false);
-            gates[3].SetParent(Tour.environment.ocean.transform,false);
         }
 
-        public bool VisitingAquarium { get; private set; }
-        int previousAnimal;
-        Place previousPlace;
-        bool previousBones;
-
-        public void OpenAquariumDoor()
+        public void UseDoor()
         {
-            if(AtRiver && !UsingTools && River.AtEntrance)
-                River.Aquarium.Open();
-        }
-
-        void EnterAquarium()
-        {
-            if(!FromHall)
+            if(Nearby<0 || UsingTools || Aquarium.Opening) return;
+            if(Nearby==1)
             {
-                previousAnimal=Tour.Index;
-                previousPlace=Tour.Habitat;
-                previousBones=Tour.BonesOn;
+                visitor.ToolMode=true;
+                Aquarium.Open();
+                Nearby=-1;
             }
-            River.gameObject.SetActive(false);
-            Travel(1);
-            if(!Marine)
-            {
-                River.gameObject.SetActive(true);
-                River.EntranceView();
-                return;
-            }
-            VisitingAquarium=true;
-            Tour.AquariumMode=true;
-            gates[3].gameObject.SetActive(false);
-            Tour.GoTo(Park.View.Whole);
-            Tour.RenderPose();
-            SyncWindow();
+            else Travel(Nearby);
         }
 
         void SyncWindow()
         {
             if(Tour.TankFront>0 && !Tour.IsFeeding && !Tour.Walking)
-                River.Aquarium.ShowGallery(Tour.environment.ocean.transform,Tour.TankFront);
-            else River.Aquarium.HideGallery();
+                Aquarium.ShowGallery(Tour.environment.ocean.transform,Tour.TankFront);
+            else Aquarium.HideGallery();
         }
         void LateUpdate()
         {
-            if(VisitingAquarium) SyncWindow();
-        }
-
-        public void ExitAquarium()
-        {
-            if(!VisitingAquarium) return;
-            VisitingAquarium=false;
-            Tour.AquariumMode=false;
-            River.Aquarium.HideGallery();
-            Tour.SetStick(Vector2.zero);
-            Tour.GoTo(Park.View.Start);
-            if(!FromHall)
-            {
-                Tour.Choose(previousAnimal);
-                if(previousPlace!=Place.Museum) Tour.ToggleCity();
-                if(previousPlace==Place.Nature) Tour.ToggleCity();
-                if(previousBones) Tour.ToggleBones();
-                gates[2].gameObject.SetActive(true);
-            }
-            Tour.gameObject.SetActive(false);
-            Nearby=-1;
-            River.gameObject.SetActive(true);
-            River.EntranceView();
+            if(!Marine) return;
+            SyncWindow();
+            bool deck=Tour.TankFront>0 && !Tour.IsFeeding && !Tour.Walking;
+            if(gates[2].gameObject.activeSelf!=deck) gates[2].gameObject.SetActive(deck);
+            if(deck) gates[2].localPosition=new Vector3(17.5f,0,Tour.TankFront+5);
         }
 
         public void Travel(int destination)
         {
-            if(destination<0 || destination>3 || AtRiver) return;
-            if(VisitingAquarium)
+            if(destination<0 || destination>2 || AtRiver || Aquarium.Opening) return;
+            if(Marine)
             {
-                VisitingAquarium=false;
                 Tour.AquariumMode=false;
-                River.Aquarium.HideGallery();
+                Aquarium.HideGallery();
             }
             if(destination<2)
             {
@@ -252,7 +209,19 @@ namespace HanbitMuseum
                 }
                 foreach(var root in hall) root.SetActive(false);
                 Tour.gameObject.SetActive(true);
+                Tour.AquariumMode=destination==1;
                 Tour.EnterRoom(destination==1);
+                var back=gates[2];
+                back.SetParent(Marine?Tour.environment.ocean.transform:Tour.environment.gallery.transform,false);
+                back.localRotation=Quaternion.Euler(0,Marine?90:0,0);
+                back.localPosition=new Vector3(-11,0,43.4f);
+                if(Marine)
+                {
+                    Tour.GoTo(Park.View.Whole);
+                    Tour.RenderPose();
+                    back.localPosition=new Vector3(17.5f,0,Tour.TankFront+5);
+                    SyncWindow();
+                }
             }
             else if(Inside)
             {
@@ -262,7 +231,7 @@ namespace HanbitMuseum
                 foreach(var root in hall) root.SetActive(true);
                 visitor.ReturnToHall();
             }
-            for(int i=0;i<4;i++) gates[i].gameObject.SetActive(i<2?!Inside:i==destination+2);
+            for(int i=0;i<gates.Length;i++) gates[i].gameObject.SetActive(i<2?!Inside:Inside);
             Nearby=-1;
             cooldown=Time.unscaledTime+.5f;
         }
@@ -272,7 +241,7 @@ namespace HanbitMuseum
 
         public void OpenRiver()
         {
-            if(AtRiver || Marine || (Inside && Tour.IsFeeding)) return;
+            if(Aquarium.Opening || AtRiver || Marine || (Inside && Tour.IsFeeding)) return;
             FromHall=!Inside;
             if(!River)
             {
@@ -302,12 +271,13 @@ namespace HanbitMuseum
                 Tour.gameObject.SetActive(false);
             }
             River.gameObject.SetActive(true);
+            River.Mute(Tour && Tour.Quiet);
             River.Overview();
         }
 
         public void CloseRiver()
         {
-            if(!AtRiver || River.Aquarium.Opening) return;
+            if(!AtRiver) return;
             River.gameObject.SetActive(false);
             if(FromHall)
             {
@@ -327,20 +297,29 @@ namespace HanbitMuseum
         void Update()
         {
             Nearby=-1;
+            if(Aquarium.Opening)
+            {
+                if(Aquarium.Tick())
+                {
+                    visitor.ToolMode=false;
+                    Travel(1);
+                }
+                return;
+            }
             if(UsingTools) return;
             if(AtRiver)
             {
-                if(River.Aquarium.Opening)
+                if(River.Feeding)
                 {
-                    if(River.Aquarium.Tick()) EnterAquarium();
+                    if(Input.GetKeyDown(KeyCode.Escape)) River.ToggleFood();
+                    return;
                 }
-                else if(Input.GetKeyDown(KeyCode.Escape)) CloseRiver();
-                else if(Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Return)) OpenAquariumDoor();
+                if(Input.GetKeyDown(KeyCode.Escape)) CloseRiver();
                 return;
             }
             if(Inside && (Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.R)||Input.GetKeyDown(KeyCode.Alpha1)))
             {
-                if(VisitingAquarium) ExitAquarium(); else Travel(2);
+                Travel(2);
                 return;
             }
             if(Inside && Tour.IsFeeding || Time.unscaledTime<cooldown) return;
@@ -352,7 +331,7 @@ namespace HanbitMuseum
                 offset.y=0;
                 if(offset.sqrMagnitude<12.25f) Nearby=i;
             }
-            if(Nearby>=0 && (Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Return))) Travel(Nearby);
+            if(Nearby>=0 && (Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Return))) UseDoor();
         }
         void OnDestroy()
         {

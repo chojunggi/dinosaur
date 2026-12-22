@@ -16,8 +16,8 @@ namespace HanbitMuseum.EditorTools
             Mesh rex=Resources.Load<Mesh>(path+"OliveRex");
             if(!park || park.subMeshCount!=2 || park.GetIndexCount(1)!=24)
                 throw new Exception("Park surface or water missing");
-            if(!rex || rex.blendShapeCount!=24 || Mathf.Abs(rex.bounds.size.x-12)>.02f)
-                throw new Exception("Check OliveRex idle frames and length");
+            if(!rex || rex.blendShapeCount!=56 || Mathf.Abs(rex.bounds.size.x-12)>.02f)
+                throw new Exception("Check OliveRex action frames and length");
             foreach(string key in new[]{"Park","Sky","Water","OliveSkin"})
             {
                 var m=Resources.Load<Material>(path+key);
@@ -27,7 +27,7 @@ namespace HanbitMuseum.EditorTools
             foreach(string key in new[]{"RiverVisit/Olive","RiverVisit/Relief","RiverVisit/Guide",
                 "HanbitBank/Clouds","HanbitBank/Zelkova","HanbitBank/Surfaces","HanbitBank/Signs"})
                 if(!Resources.Load<Texture2D>(key)) throw new Exception("Missing texture "+key);
-            Debug.Log("RIVER PASS | 12 m, 24 idle poses, park, river, sky, materials");
+            Debug.Log("RIVER PASS | 12 m, 56 poses (idle, walk, roar, bite), park, river, sky, materials");
         }
 
         [MenuItem("Tools/Hanbit Museum/Validate Explorer Tools")]

@@ -99,7 +99,7 @@ namespace HanbitMuseum
         {
             bool switchHall=!museum.Inside;
             CloseKit();
-            if(museum.AtRiver) museum.CloseRiver();
+            if(museum.AtRiver) { museum.River.ToggleFood(); return; }
             if(switchHall) museum.Travel(0);
             if(!museum.Inside) return;
             if(tour.BonesOn) tour.ToggleBones();
@@ -306,11 +306,11 @@ namespace HanbitMuseum
                     DrawHeart();
                     break;
                 case Tool.Food:
-                    hint=!museum.Inside ? "공룡관으로 이동해 티라노에게 먹이를 줘요" :
+                    hint=museum.AtRiver ? "한강에서 티라노를 불러 고기를 줘요" : !museum.Inside ? "공룡관으로 이동해 티라노에게 먹이를 줘요" :
                         tour.BonesOn ? "살아 있는 모습으로 바꿔서 먹이를 줘요" :
                         museum.Marine ? "흰수염고래에게 크릴을 줘요" :
                         tour.Index==0 ? "티라노에게 고기를 줘요" : "초식 공룡에게 잎을 줘요";
-                    if(Button(w/2-116,h-111,232,museum.Inside?"먹이 주기":"공룡관에서 먹이 주기",true))
+                    if(Button(w/2-116,h-111,232,(museum.AtRiver || museum.Inside)?"먹이 주기":"공룡관에서 먹이 주기",true))
                     { Feed(); return; }
                     break;
                 case Tool.Camera:
