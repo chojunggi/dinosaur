@@ -18,6 +18,22 @@ namespace HanbitMuseum
         readonly Transform[] gates = new Transform[4];
         HanbitWalk visitor;
         float cooldown;
+        Transform rexLabel;
+        Camera hallView;
+        public bool FromHall { get; private set; }
+
+        public bool LabelPoint(out Vector3 screen)
+        {
+            screen=Vector3.zero;
+            if(Inside || AtRiver || !hallView || !rexLabel || !rexLabel.gameObject.activeInHierarchy)
+                return false;
+            var eye=hallView.transform.position;
+            var pos=rexLabel.position;
+            if(eye.z>pos.z+.15f || (eye-pos).sqrMagnitude>121) return false;
+            screen=hallView.WorldToScreenPoint(pos+Vector3.right*.48f-Vector3.up*.17f);
+            return screen.z>.05f && screen.x>0 && screen.x<Screen.width &&
+                   screen.y>0 && screen.y<Screen.height;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void StartMuseum()
@@ -43,6 +59,9 @@ namespace HanbitMuseum
             foreach(var root in visitor.gameObject.scene.GetRootGameObjects())
                 if(root.activeSelf && (root==visitor.gameObject || root.name=="Hanbit Museum" ||
                    root.name=="Summer sky" || root.name=="Sun for added characters")) hall.Add(root);
+            hallView=visitor.eyes.GetComponent<Camera>();
+            var mainHall=hall.Find(x=>x.name=="Hanbit Museum");
+            if(mainHall) rexLabel=mainHall.transform.Find("Graphics/Label 01");
             Letters=Resources.Load<Font>("NotoSansKR-Bold");
             foreach(var color in new[]{0x183042,0x125c65,0x284f44,0xdca850,0xfbe5ab})
             {
@@ -163,7 +182,8 @@ namespace HanbitMuseum
 
         public void OpenRiver()
         {
-            if(!Inside || Marine || Tour.IsFeeding) return;
+            if(AtRiver || Marine || (Inside && Tour.IsFeeding)) return;
+            FromHall=!Inside;
             if(!River)
             {
                 var root=new GameObject("한강공원 · 실제크기");
@@ -180,8 +200,17 @@ namespace HanbitMuseum
                 }
             }
             Nearby=-1;
-            Tour.SetStick(Vector2.zero);
-            Tour.gameObject.SetActive(false);
+            if(FromHall)
+            {
+                foreach(var root in hall) root.SetActive(false);
+                gates[0].gameObject.SetActive(false);
+                gates[1].gameObject.SetActive(false);
+            }
+            else
+            {
+                Tour.SetStick(Vector2.zero);
+                Tour.gameObject.SetActive(false);
+            }
             River.gameObject.SetActive(true);
             River.Overview();
         }
@@ -190,9 +219,18 @@ namespace HanbitMuseum
         {
             if(!AtRiver) return;
             River.gameObject.SetActive(false);
-            Tour.gameObject.SetActive(true);
-            Tour.SetStick(Vector2.zero);
-            Tour.RenderPose();
+            if(FromHall)
+            {
+                foreach(var root in hall) root.SetActive(true);
+                gates[0].gameObject.SetActive(true);
+                gates[1].gameObject.SetActive(true);
+            }
+            else
+            {
+                Tour.gameObject.SetActive(true);
+                Tour.SetStick(Vector2.zero);
+                Tour.RenderPose();
+            }
             cooldown=Time.unscaledTime+.5f;
         }
 

@@ -71,16 +71,24 @@ namespace HanbitMuseum
         {
             if(museum.AtRiver)
             {
-                if(Button(18,16,174,"공룡관으로",true)) { museum.CloseRiver(); return; }
+                if(Button(18,16,174,museum.FromHall?"본관으로":"공룡관으로",true)) { museum.CloseRiver(); return; }
                 if(Button(198,16,140,"전체 보기")) museum.River.Overview();
                 if(Button(344,16,140,"발밑 보기")) museum.River.Near();
                 if(Button(490,16,140,"한강 조망")) museum.River.Deck();
-                var bar=new Rect(w/2-285,h-62,570,43);
+                var bar=new Rect(w/2-350,h-62,700,43);
                 Fill(bar,ink);
                 type.fontSize=18;
                 type.normal.textColor=gold;
-                GUI.Label(bar,"티라노사우루스   ·   몸길이 약 12 m      |      드래그로 둘러보기",type);
+                GUI.Label(bar,Application.isMobilePlatform
+                    ? "티라노사우루스  ·  약 12 m      |      왼쪽 드래그 이동     오른쪽 드래그 둘러보기"
+                    : "티라노사우루스  ·  약 12 m      |      WASD / 방향키 이동     드래그 둘러보기",type);
                 return;
+            }
+            if(museum.LabelPoint(out var point))
+            {
+                float bx=Mathf.Clamp(point.x/Scale-81,12,w-174);
+                float by=Mathf.Clamp(h-point.y/Scale-21,72,h-118);
+                if(Button(bx,by,162,"실물 보기",true,22)) { museum.OpenRiver(); return; }
             }
             int door=museum.Nearby;
             if(door>=0 && Button(w/2-134,h*.64f,268,(door==0?"공룡관 입장":door==1?"해양생물관 입장":"본관으로 돌아가기")+"    [E]",true))

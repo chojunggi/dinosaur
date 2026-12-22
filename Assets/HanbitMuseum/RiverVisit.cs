@@ -13,7 +13,15 @@ namespace HanbitMuseum
         bool savedFog, dragging;
         float yaw,pitch;
         int previous=-1;
-        Vector2 last;
+        Vector2 last, touchStart, stick;
+        int moveFinger=-1, lookFinger=-1;
+
+        void ClearInput()
+        {
+            moveFinger=lookFinger=-1;
+            stick=Vector2.zero;
+            dragging=false;
+        }
 
         static T Load<T>(string key) where T: Object
         {
@@ -88,7 +96,7 @@ namespace HanbitMuseum
         void OnDisable()
         {
             RenderSettings.fog=savedFog;
-            dragging=false;
+            ClearInput();
         }
         void OnDestroy()
         {
@@ -101,7 +109,7 @@ namespace HanbitMuseum
             var e=view.transform.eulerAngles;
             yaw=e.y;
             pitch=Mathf.DeltaAngle(0,e.x);
-            dragging=false;
+            ClearInput();
         }
         public void Overview()
         {
@@ -130,20 +138,90 @@ namespace HanbitMuseum
                 rex.SetBlendShapeWeight((i+1)%count,100*(f-i));
                 previous=i;
             }
-            Vector2 p=Input.mousePosition;
+            MoveVisitor();
+        }
+
+        void MoveVisitor()
+        {
+            Vector2 axes=Vector2.zero, delta=Vector2.zero;
+            if(Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow)) axes.y++;
+            if(Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow)) axes.y--;
+            if(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)) axes.x++;
+            if(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)) axes.x--;
             float ui=Mathf.Min(Screen.width/1080f,Screen.height/560f);
-            if(Input.GetMouseButtonDown(0))
+            if(Input.touchCount==0)
             {
+                moveFinger=lookFinger=-1;
+                stick=Vector2.zero;
+                Vector2 p=Input.mousePosition;
+                if(Input.GetMouseButtonDown(0))
+                {
+                    last=p;
+                    dragging=p.y>70*ui && p.y<Screen.height-72*ui;
+                }
+                if(!Input.GetMouseButton(0)) dragging=false;
+                if(dragging) delta=p-last;
                 last=p;
-                dragging=p.y>70*ui && p.y<Screen.height-72*ui;
             }
-            if(!Input.GetMouseButton(0)) dragging=false;
-            if(!dragging)return;
-            Vector2 d=(p-last)*(104f/Mathf.Max(1,Screen.height));
-            last=p;
-            yaw+=d.x;
-            pitch=Mathf.Clamp(pitch-d.y,-85,85);
+            else
+            {
+                dragging=false;
+                for(int j=0;j<Input.touchCount;j++)
+                {
+                    var t=Input.GetTouch(j);
+                    Vector2 p=t.position;
+                    if(t.phase==TouchPhase.Began && p.y>70*ui && p.y<Screen.height-72*ui)
+                    {
+                        if(p.x<Screen.width*.5f)
+                        {
+                            if(moveFinger<0) { moveFinger=t.fingerId; touchStart=p; }
+                        }
+                        else if(lookFinger<0) lookFinger=t.fingerId;
+                    }
+                    bool ended=t.phase==TouchPhase.Ended || t.phase==TouchPhase.Canceled;
+                    if(t.fingerId==moveFinger)
+                    {
+                        stick=Vector2.ClampMagnitude((p-touchStart)/Mathf.Max(1,Screen.height*.13f),1);
+                        if(ended) { moveFinger=-1; stick=Vector2.zero; }
+                    }
+                    if(t.fingerId==lookFinger)
+                    {
+                        if(ended) lookFinger=-1;
+                        else delta=t.deltaPosition;
+                    }
+                }
+            }
+            delta*=104f/Mathf.Max(1,Screen.height);
+            yaw+=delta.x;
+            pitch=Mathf.Clamp(pitch-delta.y,-85,85);
             view.transform.rotation=Quaternion.Euler(pitch,yaw,0);
+            axes=Vector2.ClampMagnitude(axes+stick,1);
+            if(axes.sqrMagnitude<.001f) return;
+            var step=Quaternion.Euler(0,yaw,0)*new Vector3(axes.x,0,axes.y)
+                *(3.25f*Mathf.Min(Time.deltaTime,.08f));
+            var pos=view.transform.position;
+            pos.y=Mathf.MoveTowards(pos.y,1.2f,Time.deltaTime*4);
+            var next=pos;
+            next.x=Mathf.Clamp(pos.x+step.x,-29,10);
+            if(Clear(next)) pos.x=next.x;
+            next=pos;
+            next.z=Mathf.Clamp(pos.z+step.z,6.32f,23.8f);
+            if(Clear(next)) pos.z=next.z;
+            view.transform.position=pos;
+        }
+
+        bool Clear(Vector3 p)
+        {
+            // Route around the animal, information board, benches and deck furniture.
+            var q=rex.transform.InverseTransformPoint(p);
+            if(Mathf.Abs(q.x)<5.95f && Mathf.Abs(q.z)<(Mathf.Abs(q.x)<2.1f?2.15f:1.05f))
+                return false;
+            if(Mathf.Abs(p.x+14.24f)<.52f && Mathf.Abs(p.z-7.87f)<1.84f) return false;
+            if(Mathf.Abs(p.x+21.75f)<.98f && Mathf.Abs(p.z-7.58f)<1.08f) return false;
+            if(p.z<7.04f && Mathf.Abs(p.x+9.88f)<1.2f) return false;
+            if(p.z<6.92f && (Mathf.Abs(p.x+18.7f)<1.4f || Mathf.Abs(p.x+4.5f)<1.4f))
+                return false;
+            return true;
         }
     }
 }

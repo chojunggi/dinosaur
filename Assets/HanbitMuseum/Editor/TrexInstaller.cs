@@ -192,40 +192,14 @@ namespace HanbitMuseum.EditorTools
             return lift;
         }
 
-        static Texture2D Map(string name, bool srgb, bool normal = false)
-        {
-            string path = Root + "Textures/TRex_" + name + ".png";
-            var t = AssetImporter.GetAtPath(path) as TextureImporter;
-            if (!t) throw new FileNotFoundException(path);
-            var kind = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            if (t.textureType != kind || t.sRGBTexture != srgb || (normal && t.convertToNormalmap))
-            {
-                t.textureType = kind;
-                t.sRGBTexture = srgb;
-                if (normal) t.convertToNormalmap = false;
-                t.SaveAndReimport();
-            }
-            var map = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-            if (!map) throw new FileNotFoundException(path);
-            return map;
-        }
-
         static Material MakeMaterial(string folder)
         {
-            var shader = Shader.Find("Standard (Specular setup)");
-            if (!shader) throw new InvalidOperationException("Built-in Standard (Specular setup) 셰이더가 필요합니다.");
-            var diffuse = Map("Diffuse", true);
-            var normal = Map("Normal", false, true);
-            var gloss = Map("SpecGloss", true);
-            var occlusion = Map("Occlusion", false);
-            var mat = new Material(shader) { name = "T-Rex Skin" };
-            mat.SetTexture("_MainTex", diffuse);
-            mat.SetTexture("_BumpMap", normal);
-            mat.SetTexture("_SpecGlossMap", gloss);
-            mat.SetTexture("_OcclusionMap", occlusion);
-            mat.SetFloat("_GlossMapScale", .72f);
-            mat.EnableKeyword("_NORMALMAP");
-            mat.EnableKeyword("_SPECGLOSSMAP");
+            const string source = "Assets/HanbitMuseum/Resources/RiverVisit/OliveSkin.mat";
+            var template = AssetDatabase.LoadAssetAtPath<Material>(source);
+            if (!template || !template.mainTexture || !template.GetTexture("_BumpMap"))
+                throw new FileNotFoundException("올리브색 티렉스 재질과 텍스처를 확인하세요.", source);
+            var mat = new Material(template) { name = "TrexSkin" };
+            mat.SetFloat("_Glossiness", .32f);
             AssetDatabase.CreateAsset(mat, AssetDatabase.GenerateUniqueAssetPath(folder + "/TrexSkin.mat"));
             return mat;
         }
