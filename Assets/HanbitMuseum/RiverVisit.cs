@@ -44,8 +44,12 @@ namespace HanbitMuseum
             part.transform.SetParent(transform,false);
             return part;
         }
+        internal Aquarium Aquarium { get; private set; }
+        public bool AtEntrance => Aquarium.InReach(view.transform);
+        public void EntranceView() => Spot(new Vector3(-20,1.2f,10.75f),new Vector3(-20,2.82f,14));
         public void Build()
         {
+            Aquarium=new Aquarium(transform,Load<Font>("NotoSansKR-Bold"),materials);
             var park=Copy("Park");
             foreach(var key in new[]{"Surfaces","Zelkova","Signs"})
                 park.SetTexture("_"+key,Load<Texture2D>("HanbitBank/"+key));
@@ -146,7 +150,7 @@ namespace HanbitMuseum
                 rex.SetBlendShapeWeight((i+1)%count,100*(f-i));
                 previous=i;
             }
-            if(ToolMode) ClearInput(); else MoveVisitor();
+            if(ToolMode || Aquarium.Opening) ClearInput(); else MoveVisitor();
         }
 
         void MoveVisitor()
@@ -221,6 +225,7 @@ namespace HanbitMuseum
         bool Clear(Vector3 p)
         {
             // Route around the animal, information board, benches and deck furniture.
+            if(Aquarium.Blocks(p)) return false;
             var q=rex.transform.InverseTransformPoint(p);
             if(Mathf.Abs(q.x)<5.95f && Mathf.Abs(q.z)<(Mathf.Abs(q.x)<2.1f?2.15f:1.05f))
                 return false;

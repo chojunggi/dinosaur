@@ -41,6 +41,9 @@ namespace DinoPark
         public bool BonesOn { get; private set; }
         public bool Urban => Habitat==Place.City;
         public Place Habitat {get; private set;} = Place.Museum;
+        // Nonzero only while looking through the aquarium window.
+        public bool AquariumMode { get; set; }
+        public float TankFront { get; private set; }
         public bool FaceView { get; private set; }
         public bool Quiet { get; private set; }
         public Animal Current => animals[Index];
@@ -202,6 +205,12 @@ namespace DinoPark
             }
             if (n == View.Start && aspect < .85f) { tx += Index == Animal.Titan ? 4.7f : Index != Animal.Rex ? 1.03f : .48f; ty += .12f; }
             if(environment.place==Place.Museum && z>31) z=31;
+            TankFront = 0;
+            if (AquariumMode && Index == Animal.Whale && n == View.Whole)
+            {
+                z = Mathf.Clamp(z, 15, 80);
+                TankFront = z * .55f;
+            }
             camPos = new Vector3(x, FaceView ? FaceHeight() : EyeHeight, z);
             yaw = Mathf.Atan2(x - tx, z);
             pitch = Mathf.Atan2(ty - camPos.y, Hypot(x - tx, z));
@@ -381,6 +390,12 @@ namespace DinoPark
             foreach (var c in Current.colliders) if (c.Raycast(ray, out _, .32f + l)) return;
             var r = GetPos(ranger);
             if (Hypot(nx - r.x, nz - r.z) < .54f) return;
+            if (TankFront > 0)
+            {
+                camPos.x = Mathf.Clamp(nx,-17,17);
+                camPos.z = Mathf.Clamp(nz,TankFront+1.25f,Mathf.Min(89,TankFront+74));
+                return;
+            }
             if (Mathf.Abs(nx) < 20) camPos.x = nx;
             if (Mathf.Abs(nz) < 90) camPos.z = nz;
         }

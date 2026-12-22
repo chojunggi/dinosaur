@@ -56,9 +56,25 @@ namespace HanbitMuseum.EditorTools
             Debug.Log("Explorer tools: lens shader and T-Rex measurement mesh ready");
         }
 
+        [MenuItem("Tools/Hanbit Museum/Validate Aquarium")]
+        public static void CheckAquarium()
+        {
+            var shader=Resources.Load<Shader>("HanbitTankGlass");
+            if(!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
+                throw new Exception("Tank glass shader failed");
+            var prefab=Resources.Load<GameObject>("MuseumTour");
+            var park=prefab ? prefab.GetComponent<Park>() : null;
+            if(!park || !park.environment || !park.environment.ocean ||
+               park.animals.Length<=Animal.Whale || !park.animals[Animal.Whale] ||
+               !park.animals[Animal.Whale].Wet || !Resources.Load<Font>("NotoSansKR-Bold"))
+                throw new Exception("Missing aquarium resources");
+            Debug.Log("Aquarium resources ready");
+        }
+
         public static void Run()
         {
             CheckRiver();
+            CheckAquarium();
             CheckTools();
             var prefab=Resources.Load<GameObject>("MuseumTour");
             if(!prefab) throw new Exception("MuseumTour missing");
