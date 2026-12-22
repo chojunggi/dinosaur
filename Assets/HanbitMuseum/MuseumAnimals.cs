@@ -23,6 +23,7 @@ namespace HanbitMuseum
 
         void Update()
         {
+            if(museum.AtRiver) { gesture=0; return; }
             if(Input.GetKeyDown(KeyCode.Tab)) collapsed=!collapsed;
             if(!museum.Inside) { gesture=0; return; }
             if(Input.GetMouseButtonDown(0))
@@ -68,6 +69,19 @@ namespace HanbitMuseum
         }
         void Draw(float w,float h)
         {
+            if(museum.AtRiver)
+            {
+                if(Button(18,16,174,"공룡관으로",true)) { museum.CloseRiver(); return; }
+                if(Button(198,16,140,"전체 보기")) museum.River.Overview();
+                if(Button(344,16,140,"발밑 보기")) museum.River.Near();
+                if(Button(490,16,140,"한강 조망")) museum.River.Deck();
+                var bar=new Rect(w/2-285,h-62,570,43);
+                Fill(bar,ink);
+                type.fontSize=18;
+                type.normal.textColor=gold;
+                GUI.Label(bar,"티라노사우루스   ·   몸길이 약 12 m      |      드래그로 둘러보기",type);
+                return;
+            }
             int door=museum.Nearby;
             if(door>=0 && Button(w/2-134,h*.64f,268,(door==0?"공룡관 입장":door==1?"해양생물관 입장":"본관으로 돌아가기")+"    [E]",true))
             { museum.Travel(door); return; }
@@ -103,9 +117,14 @@ namespace HanbitMuseum
                 float x=18;
                 foreach(int i in land)
                 {
-                    float span=i==3?214:177;
+                    float span=i==3?183:154;
                     if(Button(x,62,span,names[i],tour.Index==i))tour.Choose(i);
                     x+=span+3;
+                    if(i==Animal.Rex)
+                    {
+                        if(Button(x,62,112,"실제크기",true)) { museum.OpenRiver(); return; }
+                        x+=115;
+                    }
                 }
                 if(!tour.BonesOn && tour.Index!=1)
                 {
@@ -140,3 +159,4 @@ namespace HanbitMuseum
         }
     }
 }
+

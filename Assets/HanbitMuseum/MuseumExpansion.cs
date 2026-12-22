@@ -158,9 +158,52 @@ namespace HanbitMuseum
             cooldown=Time.unscaledTime+.5f;
         }
 
+        public RiverVisit River { get; private set; }
+        public bool AtRiver => River && River.gameObject.activeSelf;
+
+        public void OpenRiver()
+        {
+            if(!Inside || Marine || Tour.IsFeeding) return;
+            if(!River)
+            {
+                var root=new GameObject("한강공원 · 실제크기");
+                root.transform.SetParent(transform,false);
+                root.SetActive(false);
+                River=root.AddComponent<RiverVisit>();
+                try { River.Build(); }
+                catch(System.Exception error)
+                {
+                    Destroy(root);
+                    River=null;
+                    Debug.LogException(error);
+                    return;
+                }
+            }
+            Nearby=-1;
+            Tour.SetStick(Vector2.zero);
+            Tour.gameObject.SetActive(false);
+            River.gameObject.SetActive(true);
+            River.Overview();
+        }
+
+        public void CloseRiver()
+        {
+            if(!AtRiver) return;
+            River.gameObject.SetActive(false);
+            Tour.gameObject.SetActive(true);
+            Tour.SetStick(Vector2.zero);
+            Tour.RenderPose();
+            cooldown=Time.unscaledTime+.5f;
+        }
+
         void Update()
         {
             Nearby=-1;
+            if(AtRiver)
+            {
+                if(Input.GetKeyDown(KeyCode.Escape)) CloseRiver();
+                return;
+            }
             if(Inside && (Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.R)||Input.GetKeyDown(KeyCode.Alpha1)))
             {
                 Travel(2);
@@ -183,5 +226,6 @@ namespace HanbitMuseum
         }
     }
 }
+
 
 
