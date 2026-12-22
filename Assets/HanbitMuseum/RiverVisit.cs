@@ -8,6 +8,9 @@ namespace HanbitMuseum
     {
         const string Folder="RiverVisit/";
         readonly List<Material> materials=new List<Material>();
+        public Camera View => view;
+        public SkinnedMeshRenderer Specimen => rex;
+        public bool ToolMode { get; set; }
         Camera view;
         SkinnedMeshRenderer rex;
         bool savedFog, dragging;
@@ -122,12 +125,17 @@ namespace HanbitMuseum
         public void Near() => Spot(new Vector3(-7.8f,1.2f,12.15f),new Vector3(-10,3.1f,14.3f));
         public void Deck() => Spot(new Vector3(-25,6.4f,7.8f),new Vector3(-7,1.6f,17.2f));
 
+        public bool Measuring { get; set; }
+        float idleClock, petUntil;
+        public void Pet() => petUntil=Time.time+1.15f;
         void Update()
         {
+            if(Measuring) { ClearInput(); return; }
+            idleClock+=Time.deltaTime*(Time.time<petUntil ? 1.45f : 1f);
             int count=rex.sharedMesh.blendShapeCount;
             if(count>0)
             {
-                float f=Mathf.Repeat(Time.time*2,count);
+                float f=Mathf.Repeat(idleClock*2,count);
                 int i=(int)f;
                 if(previous!=i && previous>=0)
                 {
@@ -138,7 +146,7 @@ namespace HanbitMuseum
                 rex.SetBlendShapeWeight((i+1)%count,100*(f-i));
                 previous=i;
             }
-            MoveVisitor();
+            if(ToolMode) ClearInput(); else MoveVisitor();
         }
 
         void MoveVisitor()

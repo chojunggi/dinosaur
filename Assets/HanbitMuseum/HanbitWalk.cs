@@ -78,8 +78,10 @@ namespace HanbitMuseum
             if (id == pad) {l = true; stick = Vector2.ClampMagnitude((p-padOrigin)/Mathf.Max(1f,Screen.height*.13f),1);}
             if (id == look) {r = true; delta = d * 950f / Mathf.Max(1f,Screen.height);}
         }
+        public bool ToolMode { get; set; }
         void Update()
         {
+            if(ToolMode) { pad=look=-1; stick=Vector2.zero; wasDown=false; return; }
             bool l=false, r=false;
             Vector2 axes=Vector2.zero, delta=Vector2.zero;
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
@@ -133,4 +135,3 @@ namespace HanbitMuseum
         }
     }
 }
-

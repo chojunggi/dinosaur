@@ -233,7 +233,11 @@ namespace DinoPark
 
         // ---------------------------------------------------------------- frame
 
-        void Update() => RenderPose();
+        public bool ToolMode { get; set; }
+        public void Pet() => petStart=Time.time;
+        float petStart=-10;
+        public bool Measuring { get; set; }
+        void Update() { if(!Measuring) RenderPose(); }
 
         public void RenderPose()
         {
@@ -243,6 +247,7 @@ namespace DinoPark
 
             float right = stick.x + Held(KeyCode.D, KeyCode.RightArrow) - Held(KeyCode.A, KeyCode.LeftArrow);
             float fwd = stick.y + Held(KeyCode.W, KeyCode.UpArrow) - Held(KeyCode.S, KeyCode.DownArrow);
+            if(ToolMode) right=fwd=0;
             float m = Hypot(right, fwd), speed = dt * 1.85f / Mathf.Max(1, m);
             bool moving = feeding == null && m > .03f;
             if (moving)
@@ -264,6 +269,13 @@ namespace DinoPark
             if (patrol != null) PatrolTick(dt);
             if (call != null) CallTick(t);
             if (a.Wet) WhaleMouth(a, t);
+            float petAge=t-petStart;
+            if(ToolMode && petAge>=0 && petAge<1.2f && !BonesOn && !Calling && !Walking)
+            {
+                float nod=Mathf.Sin(Mathf.PI*petAge/1.2f);
+                if(a.Wet) a.roll+=.075f*nod;
+                else a.headZ-=.12f*nod;
+            }
             a.Apply();
             TickVariant(a, t, dt);
 
@@ -374,8 +386,3 @@ namespace DinoPark
         }
     }
 }
-
-
-
-
-

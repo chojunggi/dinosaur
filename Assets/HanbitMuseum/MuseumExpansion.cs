@@ -20,6 +20,21 @@ namespace HanbitMuseum
         float cooldown;
         Transform rexLabel;
         Camera hallView;
+        public bool UsingTools { get; private set; }
+        public Camera ToolCamera => AtRiver ? River.View : Inside ? Tour.cam : hallView;
+        public TrexExhibit HallRex { get; private set; }
+
+        public void SetToolMode(bool active)
+        {
+            UsingTools=active;
+            if(visitor) visitor.ToolMode=active;
+            if(HallRex) HallRex.ToolMode=active;
+            if(River) River.ToolMode=active;
+            if(Tour) Tour.ToolMode=active;
+            Nearby=-1;
+            cooldown=Time.unscaledTime+.25f;
+        }
+
         public bool FromHall { get; private set; }
 
         public bool LabelPoint(out Vector3 screen)
@@ -61,6 +76,7 @@ namespace HanbitMuseum
                    root.name=="Summer sky" || root.name=="Sun for added characters")) hall.Add(root);
             hallView=visitor.eyes.GetComponent<Camera>();
             var mainHall=hall.Find(x=>x.name=="Hanbit Museum");
+            if(mainHall) HallRex=mainHall.GetComponentInChildren<TrexExhibit>(true);
             if(mainHall) rexLabel=mainHall.transform.Find("Graphics/Label 01");
             Letters=Resources.Load<Font>("NotoSansKR-Bold");
             foreach(var color in new[]{0x183042,0x125c65,0x284f44,0xdca850,0xfbe5ab})
@@ -237,6 +253,7 @@ namespace HanbitMuseum
         void Update()
         {
             Nearby=-1;
+            if(UsingTools) return;
             if(AtRiver)
             {
                 if(Input.GetKeyDown(KeyCode.Escape)) CloseRiver();
@@ -264,6 +281,3 @@ namespace HanbitMuseum
         }
     }
 }
-
-
-

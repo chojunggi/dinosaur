@@ -30,7 +30,26 @@ namespace HanbitMuseum
             pressed = false;
         }
 
-        void OnDisable() => RestoreFoot();
+        Transform petHead;
+        Quaternion restHead;
+        float petStart=-10;
+        bool headMoved;
+
+        public void Pet()
+        {
+            if(!petHead && body)
+                foreach(var bone in body.bones)
+                    if(bone && bone.name.StartsWith("bn_Head")) { petHead=bone; break; }
+            petStart=Time.time;
+        }
+
+        void RestoreHead()
+        {
+            if(headMoved && petHead) petHead.localRotation=restHead;
+            headMoved=false;
+        }
+
+        void OnDisable() { RestoreFoot(); RestoreHead(); }
 
         void RestoreFoot()
         {
@@ -42,6 +61,13 @@ namespace HanbitMuseum
         // the next Animator evaluation. Never move the planted right foot.
         void LateUpdate()
         {
+            float age=Time.time-petStart;
+            if(ToolMode && petHead && age>=0 && age<1f)
+            {
+                restHead=petHead.localRotation;
+                petHead.localRotation=restHead*Quaternion.Euler(5*Mathf.Sin(age*Mathf.PI),0,0);
+                headMoved=true;
+            }
             if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController ||
                 !leftFoot || roarLift == null || roarLift.Length < 2 || animator.IsInTransition(0)) return;
             var state = animator.GetCurrentAnimatorStateInfo(0);
@@ -55,9 +81,12 @@ namespace HanbitMuseum
             adjusted = true;
         }
 
+        public bool ToolMode { get; set; }
         void Update()
         {
+            RestoreHead();
             RestoreFoot();
+            if(ToolMode) { pressed=false; return; }
             if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController) return;
             bool play = Time.time >= firstRoarAt;
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER

@@ -5,7 +5,7 @@ namespace HanbitMuseum
 {
     // Exhibition controls. Use a common reference size so the buttons stay readable
     // even when a UHD Game view is scaled down in the editor.
-    public sealed class MuseumAnimals : MonoBehaviour
+    public sealed partial class MuseumAnimals : MonoBehaviour
     {
         MuseumExpansion museum;
         Park tour => museum.Tour;
@@ -23,6 +23,13 @@ namespace HanbitMuseum
 
         void Update()
         {
+            if(kitOpen)
+            {
+                gesture=0;
+                if(museum.Inside) tour.SetStick(Vector2.zero);
+                UpdateKit();
+                return;
+            }
             if(museum.AtRiver) { gesture=0; return; }
             if(Input.GetKeyDown(KeyCode.Tab)) collapsed=!collapsed;
             if(!museum.Inside) { gesture=0; return; }
@@ -64,13 +71,14 @@ namespace HanbitMuseum
             var before=GUI.matrix;
             GUI.matrix=Matrix4x4.Scale(new Vector3(Scale,Scale,1));
             float w=Screen.width/Scale,h=Screen.height/Scale;
-            Draw(w,h);
-            GUI.matrix=before;
+            try { if(kitOpen) DrawKit(w,h); else Draw(w,h); }
+            finally { GUI.matrix=before; }
         }
         void Draw(float w,float h)
         {
             if(museum.AtRiver)
             {
+                if(Button(642,16,150,"탐험 도구",true)) { OpenKit(); return; }
                 if(Button(18,16,174,museum.FromHall?"본관으로":"공룡관으로",true)) { museum.CloseRiver(); return; }
                 if(Button(198,16,140,"전체 보기")) museum.River.Overview();
                 if(Button(344,16,140,"발밑 보기")) museum.River.Near();
@@ -98,6 +106,8 @@ namespace HanbitMuseum
             if(Button(18,16,132,"한빛 본관",!museum.Inside)){if(museum.Inside)museum.Travel(2);return;}
             if(Button(153,16,130,"공룡관",museum.Inside&&!museum.Marine)){museum.Travel(0);return;}
             if(Button(286,16,152,"해양생물관",museum.Marine)){museum.Travel(1);return;}
+            if((!museum.Inside || !tour.IsFeeding) && Button(448,16,150,"탐험 도구",true))
+            { OpenKit(); return; }
             if(!museum.Inside)
             {
                 var tip=new Rect(w/2-323,h-65,646,43);
@@ -167,4 +177,3 @@ namespace HanbitMuseum
         }
     }
 }
-

@@ -30,9 +30,36 @@ namespace HanbitMuseum.EditorTools
             Debug.Log("RIVER PASS | 12 m, 24 idle poses, park, river, sky, materials");
         }
 
+        [MenuItem("Tools/Hanbit Museum/Validate Explorer Tools")]
+        public static void CheckTools()
+        {
+            var lens=Resources.Load<Shader>("ExplorerLens");
+            if(!lens || !lens.isSupported || ShaderUtil.ShaderHasError(lens))
+                throw new Exception("ExplorerLens missing or unsupported");
+            var mesh=Resources.Load<Mesh>("RiverVisit/OliveRex");
+            if(!mesh) throw new Exception("Missing river animal");
+            var probe=new GameObject("Explorer tools check");
+            try
+            {
+                var skin=probe.AddComponent<SkinnedMeshRenderer>();
+                skin.sharedMesh=mesh;
+                var baked=new Mesh();
+                try
+                {
+                    skin.BakeMesh(baked,false);
+                    if(baked.vertexCount!=mesh.vertexCount || baked.triangles.Length==0)
+                        throw new Exception("Ruler mesh capture failed");
+                }
+                finally { UnityEngine.Object.DestroyImmediate(baked); }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(probe); }
+            Debug.Log("Explorer tools: lens shader and T-Rex measurement mesh ready");
+        }
+
         public static void Run()
         {
             CheckRiver();
+            CheckTools();
             var prefab=Resources.Load<GameObject>("MuseumTour");
             if(!prefab) throw new Exception("MuseumTour missing");
             var park=prefab.GetComponent<Park>();
