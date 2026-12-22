@@ -93,12 +93,12 @@ namespace HanbitMuseum.EditorTools
                 try
                 {
                     museum.OpenRiver();
-                    if(!museum.AtRiver || museum.River.Specimen!=body || !body.isActiveAndEnabled ||
+                    if(!museum.AtRiver || museum.River.Specimen!=body || !body.enabled || !body.gameObject.activeInHierarchy ||
                        body.sharedMaterial!=material || body.sharedMesh.blendShapeCount!=56)
                         throw new Exception("River must use the main hall T-Rex.");
                 }
                 finally { museum.CloseRiver(); }
-                if(!body.isActiveAndEnabled || body.sharedMesh!=mesh || body.rootBone!=root ||
+                if(!body.enabled || !body.gameObject.activeInHierarchy || body.sharedMesh!=mesh || body.rootBone!=root ||
                    !System.Linq.Enumerable.SequenceEqual(body.bones,bones) || t.parent!=parent ||
                    t.localPosition!=position || t.localRotation!=rotation || t.localScale!=scale)
                     throw new Exception("Hall T-Rex was not restored.");
