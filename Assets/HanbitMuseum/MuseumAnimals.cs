@@ -76,6 +76,11 @@ namespace HanbitMuseum
         }
         void Draw(float w,float h)
         {
+            if(museum.Arrival && museum.Arrival.Guided)
+            {
+                if(Button(w-175,16,157,"건너뛰기",false,18)) museum.Arrival.Skip();
+                return;
+            }
             if(museum.Aquarium.Opening)
             {
                 Fill(new Rect(0,0,w,h),new Color(.01f,.06f,.1f,museum.Aquarium.Fade));

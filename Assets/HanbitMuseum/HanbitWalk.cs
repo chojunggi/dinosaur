@@ -25,6 +25,26 @@ namespace HanbitMuseum
             yaw = transform.eulerAngles.y;
             pitch = Mathf.DeltaAngle(0f,eyes.localEulerAngles.x);
         }
+        FirstEncounter arrival;
+        public void BeginArrival(FirstEncounter guide,Vector3 entrance)
+        {
+            arrival=guide;
+            spawn=new Vector3(1.35f,.02f,-6.84f);
+            cc.enabled=false;
+            transform.SetPositionAndRotation(entrance,Quaternion.identity);
+            cc.enabled=true;
+            yaw=0;
+            pitch=-2;
+            eyes.localPosition=Vector3.up*eyeHeight;
+            eyes.localRotation=Quaternion.Euler(pitch,0,0);
+            eyes.GetComponent<Camera>().fieldOfView=58;
+        }
+
+        float HallFov()
+        {
+            var camera=eyes.GetComponent<Camera>();
+            return Mathf.Min(122,Mathf.Max(58,Camera.HorizontalToVerticalFieldOfView(91,Mathf.Max(.4f,camera.aspect))));
+        }
         public void ReturnToHall()
         {
             pad=look=-1;
@@ -36,16 +56,18 @@ namespace HanbitMuseum
         }
         private void ResetView()
         {
+            if(arrival) arrival.Manual();
             cc.enabled = false;
             transform.position = spawn;
-            eyes.GetComponent<Camera>().fieldOfView=58;
+            eyes.GetComponent<Camera>().fieldOfView=arrival?HallFov():58;
             cc.enabled = true;
-            yaw = -11f;
+            yaw = arrival ? -1f : -11f;
             pitch = -14f;
             fall = 0;
         }
         private void Alternate(int spot=2)
         {
+            if(arrival) arrival.Manual();
             cc.enabled=false;
             transform.position=new Vector3(8.5f,.02f,-6.6f);
             cc.enabled=true;
@@ -122,6 +144,16 @@ namespace HanbitMuseum
             if(!l){pad=-1; stick=Vector2.zero;}
             if(!r)look=-1;
             if(l||r)wasDown=false;
+            if(arrival && arrival.Guided && (axes.sqrMagnitude>.001f || delta.sqrMagnitude>1))
+                arrival.Manual();
+            bool guided=arrival && arrival.Guided;
+            float pace=0;
+            if(guided)
+            {
+                arrival.Guide(Mathf.Min(.07f,Time.deltaTime),out pace,out yaw,out pitch);
+                var cam=eyes.GetComponent<Camera>();
+                cam.fieldOfView=Mathf.Lerp(58,HallFov(),Mathf.SmoothStep(0,1,(transform.position.z+10)/3));
+            }
             yaw+=delta.x*dragSensitivity;
             pitch=Mathf.Clamp(pitch-delta.y*dragSensitivity,-84,80);
             transform.rotation=Quaternion.Euler(0,yaw,0);
@@ -130,7 +162,8 @@ namespace HanbitMuseum
             axes=Vector2.ClampMagnitude(axes+stick,1f);
             fall=cc.isGrounded?-1f:Mathf.Max(fall-19f*Time.deltaTime,-30f);
             var velocity=transform.forward*axes.y*moveSpeed+transform.right*axes.x*moveSpeed+Vector3.up*fall;
-            cc.Move(velocity*Time.deltaTime);
+            if(guided) velocity=Vector3.forward*pace+Vector3.up*fall;
+            cc.Move(velocity*(guided?Mathf.Min(.07f,Time.deltaTime):Time.deltaTime));
             if(transform.position.y < -4) ResetView();
         }
     }

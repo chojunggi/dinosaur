@@ -23,6 +23,7 @@ namespace HanbitMuseum
         Camera hallView;
         public bool UsingTools { get; private set; }
         public Camera ToolCamera => AtRiver ? River.View : Inside ? Tour.cam : hallView;
+        public FirstEncounter Arrival { get; private set; }
         public TrexExhibit HallRex { get; private set; }
 
         public void SetToolMode(bool active)
@@ -40,7 +41,7 @@ namespace HanbitMuseum
         public bool LabelPoint(out Vector3 screen)
         {
             screen=Vector3.zero;
-            if(Inside || AtRiver || !hallView || !rexLabel || !rexLabel.gameObject.activeInHierarchy)
+            if((Arrival && Arrival.Guided) || Inside || AtRiver || !hallView || !rexLabel || !rexLabel.gameObject.activeInHierarchy)
                 return false;
             var eye=hallView.transform.position;
             var pos=rexLabel.position;
@@ -91,6 +92,13 @@ namespace HanbitMuseum
             Aquarium=new Aquarium(gates[1],finishes);
             gates[2]=Door(new Vector3(-11,0,43.4f),0,"본관","HANBIT    MUSEUM",2);
             gates[2].gameObject.SetActive(false);
+            if(mainHall && HallRex && Letters && Resources.Load<Shader>("HanbitGuests"))
+            {
+                var arrival=new GameObject("First encounter");
+                arrival.transform.SetParent(mainHall.transform,false);
+                Arrival=arrival.AddComponent<FirstEncounter>();
+                Arrival.Build(visitor,HallRex,Letters);
+            }
             gameObject.AddComponent<MuseumAnimals>();
         }
 
@@ -191,6 +199,7 @@ namespace HanbitMuseum
         public void Travel(int destination)
         {
             if(destination<0 || destination>2 || AtRiver || Aquarium.Opening) return;
+            if(Arrival && Arrival.Guided) Arrival.Skip();
             if(Marine)
             {
                 Tour.AquariumMode=false;
@@ -242,6 +251,7 @@ namespace HanbitMuseum
         public void OpenRiver()
         {
             if(Aquarium.Opening || AtRiver || Inside || !HallRex || !HallRex.body) return;
+            if(Arrival && Arrival.Guided) Arrival.Skip();
             if(!River)
             {
                 var root=new GameObject("한강공원 · 실제크기");

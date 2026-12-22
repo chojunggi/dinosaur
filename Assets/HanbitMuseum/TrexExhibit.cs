@@ -23,10 +23,72 @@ namespace HanbitMuseum
         float pressedTime;
         bool pressed;
         float firstRoarAt;
+        bool hosted;
+        bool welcoming;
+        public bool WelcomeMode
+        {
+            get => welcoming;
+            set
+            {
+                welcoming=value;
+                hosted=true;
+                firstRoarAt=float.PositiveInfinity;
+            }
+        }
+        Transform guest;
+        readonly Transform[] neck=new Transform[4];
+        readonly Quaternion[] neckPose=new Quaternion[4];
+        bool bowed;
+        float greetingAt;
+
+        public void Greet(Transform eyes)
+        {
+            if(!body) return;
+            firstRoarAt=float.PositiveInfinity;
+            guest=eyes;
+            greetingAt=Time.time;
+            foreach(var bone in body.bones)
+            {
+                if(!bone) continue;
+                if(bone.name.StartsWith("bn_Neck.")) neck[0]=bone;
+                if(bone.name.StartsWith("bn_Neck1.")) neck[1]=bone;
+                if(bone.name.StartsWith("bn_Neck2.")) neck[2]=bone;
+                if(bone.name.StartsWith("bn_Head.")) neck[3]=bone;
+            }
+        }
+
+        void RestoreBow()
+        {
+            if(!bowed) return;
+            for(int i=0;i<neck.Length;i++) if(neck[i]) neck[i].localRotation=neckPose[i];
+            bowed=false;
+        }
+
+        void Bow()
+        {
+            if(!guest || !neck[0] || !neck[3] || !animator || ToolMode) return;
+            float t=Time.time-greetingAt;
+            if(t>=3.8f) { guest=null; return; }
+            if(!animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Idle")) return;
+            float amount=Mathf.SmoothStep(0,1,Mathf.Min(t/1.4f,(3.8f-t)/1.1f));
+            var direction=Vector3.ProjectOnPlane(neck[3].position-neck[0].position,Vector3.up).normalized;
+            var toward=guest.position-neck[3].position;
+            float turn=Mathf.Clamp(Vector3.SignedAngle(direction,Vector3.ProjectOnPlane(toward,Vector3.up),Vector3.up),-62,62);
+            var right=Vector3.Cross(Vector3.up,direction);
+            var tilt=Quaternion.AngleAxis(9*amount,right);
+            var rotation=Quaternion.AngleAxis(turn*amount*.25f,Vector3.up)*tilt;
+            for(int i=0;i<neck.Length;i++)
+            {
+                if(!neck[i]) continue;
+                neckPose[i]=neck[i].localRotation;
+                neck[i].rotation=rotation*neck[i].rotation;
+            }
+            bowed=true;
+        }
 
         void OnEnable()
         {
-            firstRoarAt = Time.time + firstRoarDelay;
+            firstRoarAt = hosted ? float.PositiveInfinity : Time.time + firstRoarDelay;
             pressed = false;
         }
 
@@ -49,7 +111,7 @@ namespace HanbitMuseum
             headMoved=false;
         }
 
-        void OnDisable() { RestoreFoot(); RestoreHead(); }
+        void OnDisable() { RestoreBow(); RestoreFoot(); RestoreHead(); guest=null; }
 
         void RestoreFoot()
         {
@@ -61,6 +123,7 @@ namespace HanbitMuseum
         // the next Animator evaluation. Never move the planted right foot.
         void LateUpdate()
         {
+            Bow();
             float age=Time.time-petStart;
             if(ToolMode && petHead && age>=0 && age<1f)
             {
@@ -84,8 +147,14 @@ namespace HanbitMuseum
         public bool ToolMode { get; set; }
         void Update()
         {
+            RestoreBow();
             RestoreHead();
             RestoreFoot();
+            if(WelcomeMode)
+            {
+                pressed=false;
+                return;
+            }
             if(ToolMode) { pressed=false; return; }
             if (!animator || !animator.isActiveAndEnabled || !animator.runtimeAnimatorController) return;
             bool play = Time.time >= firstRoarAt;
