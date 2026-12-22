@@ -36,7 +36,6 @@ namespace HanbitMuseum
             cooldown=Time.unscaledTime+.25f;
         }
 
-        public bool FromHall { get; private set; }
 
         public bool LabelPoint(out Vector3 screen)
         {
@@ -204,6 +203,7 @@ namespace HanbitMuseum
                     var asset=Resources.Load<GameObject>("MuseumTour");
                     if(!asset) { Debug.LogError("MuseumTour prefab missing"); return; }
                     Tour=Instantiate(asset,transform).GetComponent<Park>();
+                    Tour.HallOwnsRex=true;
                     ExtendHall();
                     Tour.Prepare();
                 }
@@ -241,8 +241,7 @@ namespace HanbitMuseum
 
         public void OpenRiver()
         {
-            if(Aquarium.Opening || AtRiver || Marine || (Inside && Tour.IsFeeding)) return;
-            FromHall=!Inside;
+            if(Aquarium.Opening || AtRiver || Inside || !HallRex || !HallRex.body) return;
             if(!River)
             {
                 var root=new GameObject("한강공원 · 실제크기");
@@ -259,18 +258,20 @@ namespace HanbitMuseum
                 }
             }
             Nearby=-1;
-            if(FromHall)
+            foreach(var root in hall) root.SetActive(false);
+            gates[0].gameObject.SetActive(false);
+            gates[1].gameObject.SetActive(false);
+            try
             {
-                foreach(var root in hall) root.SetActive(false);
-                gates[0].gameObject.SetActive(false);
-                gates[1].gameObject.SetActive(false);
+                River.Borrow(HallRex.body);
+                River.gameObject.SetActive(true);
             }
-            else
+            catch(System.Exception error)
             {
-                Tour.SetStick(Vector2.zero);
-                Tour.gameObject.SetActive(false);
+                ReturnToExhibit();
+                Debug.LogException(error);
+                return;
             }
-            River.gameObject.SetActive(true);
             River.Mute(Tour && Tour.Quiet);
             River.Overview();
         }
@@ -278,19 +279,16 @@ namespace HanbitMuseum
         public void CloseRiver()
         {
             if(!AtRiver) return;
+            ReturnToExhibit();
+        }
+
+        void ReturnToExhibit()
+        {
             River.gameObject.SetActive(false);
-            if(FromHall)
-            {
-                foreach(var root in hall) root.SetActive(true);
-                gates[0].gameObject.SetActive(true);
-                gates[1].gameObject.SetActive(true);
-            }
-            else
-            {
-                Tour.gameObject.SetActive(true);
-                Tour.SetStick(Vector2.zero);
-                Tour.RenderPose();
-            }
+            River.Restore();
+            foreach(var root in hall) root.SetActive(true);
+            gates[0].gameObject.SetActive(true);
+            gates[1].gameObject.SetActive(true);
             cooldown=Time.unscaledTime+.5f;
         }
 

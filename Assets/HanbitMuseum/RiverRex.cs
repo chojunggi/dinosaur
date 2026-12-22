@@ -25,9 +25,10 @@ namespace HanbitMuseum
         void BuildActions()
         {
             var clips=Load<GameObject>("MuseumTour").GetComponent<DinoPark.Park>().clips;
+            var source=Part("한강 티라노 소리");
             AudioSource Sound(int i,float volume)
             {
-                var a=rex.gameObject.AddComponent<AudioSource>();
+                var a=source.AddComponent<AudioSource>();
                 a.clip=clips[i];
                 a.playOnAwake=false;
                 a.spatialBlend=.65f;
@@ -68,6 +69,7 @@ namespace HanbitMuseum
             StopActions();
             if(!start) return;
             Calling=true;
+            voice.transform.position=rex.transform.position;
             voice.Play();
         }
 
@@ -175,6 +177,7 @@ namespace HanbitMuseum
                 pitch=Mathf.DeltaAngle(0,cam.eulerAngles.x);
                 if(biteTime>=2.25f) { StopActions(); Tell("티라노가 먹이를 먹었어요!"); }
             }
+            voice.transform.position=t.position;
             int beat=(int)(stride*2);
             stride+=travel/4.4f;
             if((int)(stride*2)!=beat) steps.Play();

@@ -10,7 +10,7 @@ namespace HanbitMuseum
         MuseumExpansion museum;
         Park tour => museum.Tour;
         static readonly string[] names={"티라노사우루스","디플로도쿠스","흰수염고래","아르젠티노사우루스"};
-        static readonly int[] land={0,1,3};
+        static readonly int[] land={Animal.Diplodocus,Animal.Titan};
         static readonly Color ink=new Color(.035f,.105f,.145f,.93f);
         static readonly Color jade=new Color(.045f,.39f,.39f,.98f);
         static readonly Color gold=new Color(1,.8f,.44f);
@@ -92,7 +92,7 @@ namespace HanbitMuseum
                     return;
                 }
                 if(Button(642,16,150,"탐험 도구",true)) { OpenKit(); return; }
-                if(Button(18,16,174,museum.FromHall?"본관으로":"공룡관으로",true)) { museum.CloseRiver(); return; }
+                if(Button(18,16,174,"본관으로",true)) { museum.CloseRiver(); return; }
                 if(Button(198,16,140,"전체 보기")) museum.River.Overview();
                 if(Button(344,16,140,"발밑 보기")) museum.River.Near();
                 if(Button(490,16,140,"한강 조망")) museum.River.Deck();
@@ -151,19 +151,14 @@ namespace HanbitMuseum
                     float span=i==3?183:154;
                     if(Button(x,62,span,names[i],tour.Index==i))tour.Choose(i);
                     x+=span+3;
-                    if(i==Animal.Rex)
-                    {
-                        if(Button(x,62,112,"실제크기",true)) { museum.OpenRiver(); return; }
-                        x+=115;
-                    }
                 }
-                if(!tour.BonesOn && tour.Index!=1)
+                if(!tour.BonesOn && tour.Index==Animal.Titan)
                 {
                     int v=tour.VariantChoice;
-                    string model=v<0?"기본":v==0?"실사형":v==1?"저폴리":"텍스처";
+                    string model=v<0?"기본":"텍스처";
                     if(Button(x,62,176,"모델  ·  "+model+"  ›",false,17))
                     {
-                        tour.ChooseVariant(tour.Index==3?(v<0?2:-1):(v<1?v+1:-1));
+                        tour.ChooseVariant(v<0?2:-1);
                         tour.GoTo(Park.View.Start);
                     }
                 }

@@ -13,6 +13,13 @@ namespace HanbitMuseum
         public bool ToolMode { get; set; }
         Camera view;
         SkinnedMeshRenderer rex;
+        Mesh motionMesh, originalMesh;
+        Transform originalParent, originalRoot;
+        Transform[] originalBones;
+        Bounds originalBounds;
+        Vector3 originalPosition, originalScale;
+        Quaternion originalRotation;
+        int originalSibling;
         bool savedFog, dragging;
         float yaw,pitch;
         Vector2 last, touchStart, stick;
@@ -78,19 +85,54 @@ namespace HanbitMuseum
             fill.intensity=.37f;
             fill.color=new Color(.75f,.86f,1);
 
-            var skin=Copy("OliveSkin");
-            skin.mainTexture=Load<Texture2D>(Folder+"Olive");
-            skin.SetTexture("_BumpMap",Load<Texture2D>(Folder+"Relief"));
-            skin.EnableKeyword("_NORMALMAP");
-            skin.SetFloat("_Glossiness",.32f);
-            rex=Part("티라노사우루스 • 12 m").AddComponent<SkinnedMeshRenderer>();
-            rex.sharedMesh=Load<Mesh>(Folder+"OliveRex");
-            rex.sharedMaterial=skin;
-            rex.localBounds=new Bounds(new Vector3(0,3,0),new Vector3(14,6.4f,7));
-            rex.transform.localPosition=new Vector3(-7,.029f,14.85f);
-            rex.transform.localRotation=Quaternion.Euler(0,-13,0);
+            motionMesh=Load<Mesh>(Folder+"OliveRex");
+            if(motionMesh.blendShapeCount!=weights.Length)
+                throw new System.InvalidOperationException("Unexpected river animation frame count");
             BuildActions();
         }
+
+        // Both roots are inactive during the move. Keep the hall's renderer and
+        // material. Only the outdoor actions require the baked animation mesh.
+        internal void Borrow(SkinnedMeshRenderer body)
+        {
+            if(rex || !body || body.gameObject.activeInHierarchy)
+                throw new System.InvalidOperationException("Expected one inactive hall T-Rex");
+            var t=body.transform;
+            originalParent=t.parent;
+            originalSibling=t.GetSiblingIndex();
+            originalPosition=t.localPosition;
+            originalRotation=t.localRotation;
+            originalScale=t.localScale;
+            originalMesh=body.sharedMesh;
+            originalRoot=body.rootBone;
+            originalBones=body.bones;
+            originalBounds=body.localBounds;
+            rex=body;
+            t.SetParent(transform,false);
+            t.localScale=Vector3.one;
+            body.rootBone=null;
+            body.bones=System.Array.Empty<Transform>();
+            body.sharedMesh=motionMesh;
+            body.localBounds=new Bounds(new Vector3(0,3,0),new Vector3(14,6.4f,7));
+        }
+
+        internal void Restore()
+        {
+            if(!rex) return;
+            var t=rex.transform;
+            t.SetParent(originalParent,false);
+            t.SetSiblingIndex(originalSibling);
+            t.localPosition=originalPosition;
+            t.localRotation=originalRotation;
+            t.localScale=originalScale;
+            rex.sharedMesh=originalMesh;
+            rex.bones=originalBones;
+            rex.rootBone=originalRoot;
+            rex.localBounds=originalBounds;
+            rex=null;
+            originalBones=null;
+        }
+
         void OnEnable()
         {
             savedFog=RenderSettings.fog;

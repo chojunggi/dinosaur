@@ -74,6 +74,7 @@ namespace DinoPark
 
         public void ChooseVariant(int i)
         {
+            if(HallOwnsRex && i>=0 && (Index!=Animal.Titan || i!=2)) return;
             CancelAction();
             EndFeed();
             choice[Index] = i;
@@ -81,17 +82,22 @@ namespace DinoPark
             Refresh();
         }
 
+        // The museum keeps its only T-Rex in the main hall.
+        public bool HallOwnsRex { get; set; }
+
         public void EnterRoom(bool ocean)
         {
             Habitat=Place.Museum;
             BonesOn=false;
             SetStick(Vector2.zero);
-            Choose(ocean?Animal.Whale:Animal.Rex);
+            int firstDinosaur=HallOwnsRex ? Animal.Diplodocus : Animal.Rex;
+            Choose(ocean ? Animal.Whale : firstDinosaur);
             RenderPose();
         }
 
         public void Choose(int i)
         {
+            if(HallOwnsRex && i==Animal.Rex) i=Animal.Diplodocus;
             CancelAction();
             EndFeed();
             Current.ResetPlacement();

@@ -71,6 +71,49 @@ namespace HanbitMuseum.EditorTools
             Debug.Log("Aquarium resources ready");
         }
 
+        [MenuItem("Tools/Hanbit Museum/Check Single Rex (Play Mode)")]
+        public static void CheckSingleRex()
+        {
+            var museum=UnityEngine.Object.FindObjectOfType<MuseumExpansion>();
+            if(!Application.isPlaying || !museum || museum.Inside || museum.AtRiver ||
+               museum.UsingTools || !museum.HallRex || !museum.HallRex.body)
+                throw new Exception("Start Play Mode in the main hall and close the tools first.");
+            var body=museum.HallRex.body;
+            var t=body.transform;
+            var parent=t.parent;
+            var position=t.localPosition;
+            var rotation=t.localRotation;
+            var scale=t.localScale;
+            var material=body.sharedMaterial;
+            var mesh=body.sharedMesh;
+            var root=body.rootBone;
+            var bones=body.bones;
+            for(int i=0;i<2;i++)
+            {
+                try
+                {
+                    museum.OpenRiver();
+                    if(!museum.AtRiver || museum.River.Specimen!=body || !body.isActiveAndEnabled ||
+                       body.sharedMaterial!=material || body.sharedMesh.blendShapeCount!=56)
+                        throw new Exception("River must use the main hall T-Rex.");
+                }
+                finally { museum.CloseRiver(); }
+                if(!body.isActiveAndEnabled || body.sharedMesh!=mesh || body.rootBone!=root ||
+                   !System.Linq.Enumerable.SequenceEqual(body.bones,bones) || t.parent!=parent ||
+                   t.localPosition!=position || t.localRotation!=rotation || t.localScale!=scale)
+                    throw new Exception("Hall T-Rex was not restored.");
+            }
+            try
+            {
+                museum.Travel(0);
+                if(!museum.Inside || museum.Tour.Index!=Animal.Diplodocus ||
+                   museum.Tour.animals[Animal.Rex].gameObject.activeInHierarchy)
+                    throw new Exception("Unexpected T-Rex in dinosaur gallery.");
+            }
+            finally { if(museum.Inside) museum.Travel(2); }
+            Debug.Log("Single T-Rex check passed.");
+        }
+
         public static void Run()
         {
             CheckRiver();
