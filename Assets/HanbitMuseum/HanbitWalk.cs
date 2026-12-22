@@ -26,10 +26,11 @@ namespace HanbitMuseum
             pitch = Mathf.DeltaAngle(0f,eyes.localEulerAngles.x);
         }
         FirstEncounter arrival;
+        bool restoreFov;
         public void BeginArrival(FirstEncounter guide,Vector3 entrance)
         {
             arrival=guide;
-            spawn=new Vector3(1.35f,.02f,-6.84f);
+            spawn=new Vector3(FirstEncounter.Axis,.02f,FirstEncounter.ViewZ);
             cc.enabled=false;
             transform.SetPositionAndRotation(entrance,Quaternion.identity);
             cc.enabled=true;
@@ -43,7 +44,8 @@ namespace HanbitMuseum
         float HallFov()
         {
             var camera=eyes.GetComponent<Camera>();
-            return Mathf.Min(122,Mathf.Max(58,Camera.HorizontalToVerticalFieldOfView(91,Mathf.Max(.4f,camera.aspect))));
+            // Keep a child's perspective. Tall screens favour the head over the tip of the tail.
+            return Mathf.Clamp(Camera.HorizontalToVerticalFieldOfView(90,Mathf.Max(.4f,camera.aspect)),61,88);
         }
         public void ReturnToHall()
         {
@@ -57,17 +59,19 @@ namespace HanbitMuseum
         private void ResetView()
         {
             if(arrival) arrival.Manual();
+            restoreFov=false;
             cc.enabled = false;
             transform.position = spawn;
             eyes.GetComponent<Camera>().fieldOfView=arrival?HallFov():58;
             cc.enabled = true;
             yaw = arrival ? -1f : -11f;
-            pitch = -14f;
+            pitch = arrival ? FirstEncounter.RevealPitch : -14f;
             fall = 0;
         }
         private void Alternate(int spot=2)
         {
             if(arrival) arrival.Manual();
+            restoreFov=false;
             cc.enabled=false;
             transform.position=new Vector3(8.5f,.02f,-6.6f);
             cc.enabled=true;
@@ -152,7 +156,17 @@ namespace HanbitMuseum
             {
                 arrival.Guide(Mathf.Min(.07f,Time.deltaTime),out pace,out yaw,out pitch);
                 var cam=eyes.GetComponent<Camera>();
-                cam.fieldOfView=Mathf.Lerp(58,HallFov(),Mathf.SmoothStep(0,1,(transform.position.z+10)/3));
+                float wide=HallFov();
+                float reveal=Mathf.Lerp(58,wide,Mathf.SmoothStep(0,1,(transform.position.z+10)/3));
+                cam.fieldOfView=Mathf.Lerp(reveal,wide*.74f,arrival.CloseUp);
+                restoreFov=true;
+            }
+            else if(restoreFov)
+            {
+                var cam=eyes.GetComponent<Camera>();
+                float wide=HallFov();
+                cam.fieldOfView=Mathf.MoveTowards(cam.fieldOfView,wide,Time.deltaTime*14);
+                if(Mathf.Approximately(cam.fieldOfView,wide)) restoreFov=false;
             }
             yaw+=delta.x*dragSensitivity;
             pitch=Mathf.Clamp(pitch-delta.y*dragSensitivity,-84,80);

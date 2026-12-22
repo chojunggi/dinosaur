@@ -6,7 +6,12 @@ namespace HanbitMuseum
     // All geometry lives under the main hall, outside the folders cloned for the annex.
     public sealed class FirstEncounter : MonoBehaviour
     {
-        const float Axis=1.35f;
+        internal const float Axis=1.35f;
+        internal const float ViewZ=-5.9f;
+        internal const float GateX=13.52f;
+        internal const float RevealPitch=-20f;
+        Transform head;
+        public float CloseUp { get; private set; }
         const float DoorZ=-14.1f;
         readonly List<Material> materials=new List<Material>();
         readonly List<HallGuest> guests=new List<HallGuest>();
@@ -40,6 +45,49 @@ namespace HanbitMuseum
             o.GetComponent<Collider>().enabled=solid;
             return o.transform;
         }
+        // Frame the first exhibit independently. Keep the original tall atrium,
+        // the two rear specimens and the architecture copied by ExtendHall intact.
+        void FrameGallery(Material oak,Material stone,Material green,Material gold,Material strip)
+        {
+            var hall=transform.parent;
+            var island=hall.Find("Exhibition/Island 1");
+            var anchor=hall.Find("DinoAnchor1");
+            if(island && anchor)
+            {
+                const float ratio=.60f;
+                var basePos=island.localPosition;
+                island.localScale=Vector3.Scale(island.localScale,new Vector3(1,ratio,1));
+                island.localPosition=Vector3.Scale(basePos,new Vector3(1,ratio,1));
+                anchor.localPosition-=Vector3.up*(basePos.y*(1-ratio));
+            }
+            var desk=hall.Find("Foyer/Reception");
+            if(desk) desk.localPosition+=Vector3.right*2.15f;
+            // Open ends of the back screen leave 5 m aisles on each side.
+            Box("Exhibit backdrop",stone,0,4.5f,12.8f,18,9,.28f,true);
+            Box("Backdrop base",green,0,1.1f,12.62f,18,2.2f,.1f);
+            Box("Brass course",gold,0,2.23f,12.61f,18,.055f,.12f);
+            for(int side=-1;side<=1;side+=2)
+            {
+                var furniture=hall.Find("Foyer/Courtyard furniture "+side);
+                if(furniture) furniture.localPosition+=Vector3.right*(side*1.05f);
+                Box("Side lining",stone,side*14.14f,4.5f,-2.5f,.28f,9,31,true);
+                Box("Wall base",green,side*13.96f,1.1f,-2.5f,.09f,2.2f,31);
+                Box("Brass course",gold,side*13.94f,2.23f,-2.5f,.14f,.055f,31);
+                Box("Oak cornice",oak,side*13.77f,8.66f,-2.5f,.53f,.68f,31);
+                Box("Cove",strip,side*13.61f,8.3f,-2.5f,.14f,.05f,31);
+                Box("Backdrop end",oak,side*8.89f,4.5f,12.77f,.24f,9,.58f);
+                // The soffit on either side leaves a wide daylight opening over the animal.
+                Box("Light well",stone,side*10.75f,9.14f,-2.5f,6.5f,.28f,31);
+                Box("Light well rim",oak,side*7.5f,9,-2.5f,.21f,.42f,31);
+            }
+            foreach(float z in new[]{-16f,-11f,-6f,-1f,5f,10f,12.8f})
+            {
+                Box("Timber rib",oak,0,8.87f,z,28,.31f,.23f);
+                for(int side=-1;side<=1;side+=2)
+                    Box("Pier",oak,side*13.82f,4.38f,z,.32f,8.76f,.27f,true);
+            }
+        }
+
         public void Build(HanbitWalk player,TrexExhibit animal,Font font)
         {
             walk=player;
@@ -50,6 +98,10 @@ namespace HanbitMuseum
             var ink=Finish(0x173235,.24f);
             var gold=Finish(0xd79f56,.43f);
             var strip=Finish(0xffdd9c,1.45f);
+            FrameGallery(oak,stone,green,gold,strip);
+            if(rex.body)
+                foreach(var bone in rex.body.bones)
+                    if(bone && bone.name.StartsWith("bn_Head.")) { head=bone; break; }
             Box("Low ceiling",stone,Axis,3.26f,-12.63f,4.94f,.22f,10.74f);
             Box("Gallery lintel",green,Axis,2.79f,-7.38f,4.86f,1.16f,.28f);
             Box("Warm cove",strip,Axis,2.24f,-7.56f,4.58f,.032f,.054f);
@@ -97,10 +149,10 @@ namespace HanbitMuseum
                 guests.Add(new HallGuest(transform,fabric,a,x,z,h,color,guests.Count));
             Guest(HallGuest.Action.Parent,-.17f,-15.44f,1.64f,0x217875);
             Guest(HallGuest.Action.Child,.49f,-15.43f,1.09f,0xffb330);
-            Guest(HallGuest.Action.Photo,5.66f,-5.92f,1.78f,0x466277);
-            Guest(HallGuest.Action.Watch,5.01f,-5.62f,1.27f,0xe77648);
-            Guest(HallGuest.Action.Point,-3.16f,-4.07f,1.15f,0xc45c64);
-            Guest(HallGuest.Action.Watch,-3.9f,-4.17f,1.72f,0xc0a37b);
+            Guest(HallGuest.Action.Photo,5.66f,-5.54f,1.78f,0x466277);
+            Guest(HallGuest.Action.Watch,4.91f,-5.21f,1.27f,0xe77648);
+            Guest(HallGuest.Action.Point,.50f,-4.09f,1.15f,0xc45c64);
+            Guest(HallGuest.Action.Watch,-1.31f,-3.94f,1.72f,0xc0a37b);
             Guest(HallGuest.Action.Watch,-6.4f,-3.08f,1.61f,0x375b75);
             Guest(HallGuest.Action.Stroll,-8,-6.65f,1.69f,0x599282);
             Guest(HallGuest.Action.Stroll,9.65f,-5.6f,1.55f,0x9a5961);
@@ -147,12 +199,18 @@ namespace HanbitMuseum
         {
             seconds+=dt;
             float z=walk.transform.position.z;
-            float target=Mathf.Min(-6.84f,-17.32f+Mathf.Max(0,seconds-1.15f)*.81f);
-            forward=Mathf.Clamp((target-z)/Mathf.Max(.001f,dt),0,1.05f);
+            // Preserve the first ten seconds, then close the last metre during the reveal.
+            float target=Mathf.Min(ViewZ,-17.32f+Mathf.Max(0,seconds-1.15f)*.81f+
+                Mathf.SmoothStep(0,.94f,(seconds-10)/4));
+            forward=Mathf.Clamp((target-z)/Mathf.Max(.001f,dt),0,1.22f);
             float reveal=Mathf.SmoothStep(0,1,(z+9.14f)/2.25f);
             float face=Mathf.SmoothStep(0,1,(seconds-14.7f)/2.35f);
-            yaw=Mathf.Lerp(-3, -1,reveal)+face*22;
-            pitch=Mathf.Lerp(-2,-14,reveal)-face*11;
+            CloseUp=face;
+            var aim=(head ? head.position : new Vector3(3.9f,4.44f,-.95f))-walk.eyes.position;
+            float heading=Mathf.Clamp(Mathf.Atan2(aim.x,aim.z)*Mathf.Rad2Deg,10,35);
+            float elevation=Mathf.Atan2(aim.y,new Vector2(aim.x,aim.z).magnitude)*Mathf.Rad2Deg;
+            yaw=Mathf.Lerp(Mathf.Lerp(-3,-1,reveal),heading,face);
+            pitch=Mathf.Lerp(Mathf.Lerp(-2,RevealPitch,reveal),-Mathf.Clamp(elevation,17,36),face);
             if(seconds>=18) Guided=false;
         }
         void Update()

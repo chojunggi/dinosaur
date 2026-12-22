@@ -87,12 +87,14 @@ namespace HanbitMuseum
                 m.SetFloat("_Glossiness",.32f);
                 finishes.Add(m);
             }
-            gates[0]=Door(new Vector3(-20.65f,0,2),-90,"공룡관","01    DINOSAURS",2);
-            gates[1]=Door(new Vector3(20.65f,0,2),90,"아쿠아리움","02    AQUARIUM",1,true);
+            bool frame=mainHall && HallRex && Letters && Resources.Load<Shader>("HanbitGuests");
+            float gateX=frame ? FirstEncounter.GateX : 20.65f;
+            gates[0]=Door(new Vector3(-gateX,0,2),-90,"공룡관","01    DINOSAURS",2);
+            gates[1]=Door(new Vector3(gateX,0,2),90,"아쿠아리움","02    AQUARIUM",1,true);
             Aquarium=new Aquarium(gates[1],finishes);
             gates[2]=Door(new Vector3(-11,0,43.4f),0,"본관","HANBIT    MUSEUM",2);
             gates[2].gameObject.SetActive(false);
-            if(mainHall && HallRex && Letters && Resources.Load<Shader>("HanbitGuests"))
+            if(frame)
             {
                 var arrival=new GameObject("First encounter");
                 arrival.transform.SetParent(mainHall.transform,false);
