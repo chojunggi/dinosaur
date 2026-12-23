@@ -106,7 +106,7 @@ namespace HanbitMuseum
                 if(Button(18,16,174,"본관으로",true)) { museum.CloseRiver(); return; }
                 if(Button(198,16,140,"전체 보기")) museum.River.Overview();
                 if(Button(344,16,140,"발밑 보기")) museum.River.Near();
-                if(Button(490,16,140,"한강 조망")) museum.River.Deck();
+                if(Button(490,16,140,"광장 조망")) museum.River.Deck();
                 float x0=w/2-302;
                 bool mobile=Application.isMobilePlatform;
                 if(Button(x0,row,146,river.Walking?"정지":mobile?"걷기":"걷기  G",river.Walking)) river.ToggleWalk();

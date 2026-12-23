@@ -308,7 +308,7 @@ namespace HanbitMuseum
                     DrawHeart();
                     break;
                 case Tool.Food:
-                    hint=museum.AtRiver ? "한강에서 티라노를 불러 고기를 줘요" : !museum.Inside ? "본관에서 티라노에게 고기를 줘요" :
+                    hint=museum.AtRiver ? "광화문광장에서 티라노를 불러 고기를 줘요" : !museum.Inside ? "본관에서 티라노에게 고기를 줘요" :
                         tour.BonesOn ? "살아 있는 모습으로 바꿔서 먹이를 줘요" :
                         museum.Marine ? "흰수염고래에게 크릴을 줘요" :
                         "초식 공룡에게 잎을 줘요";

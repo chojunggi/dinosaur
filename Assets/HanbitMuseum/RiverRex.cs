@@ -8,8 +8,8 @@ namespace HanbitMuseum
         const int IdleCount=24;
         readonly float[] weights=new float[56];
         readonly Vector3[] route={
-            new Vector3(-7.8f,.029f,14.85f),new Vector3(-5,.029f,17.2f),
-            new Vector3(3,.029f,17.2f),new Vector3(3,.029f,14.85f)
+            new Vector3(-4,.029f,-2.4f),new Vector3(2,.029f,1),
+            new Vector3(22,.029f,1),new Vector3(22,.029f,-2.4f)
         };
         int waypoint;
         float stride,walkWeight,biteTime,callTime,noticeUntil;
@@ -25,7 +25,7 @@ namespace HanbitMuseum
         void BuildActions()
         {
             var clips=Load<GameObject>("MuseumTour").GetComponent<DinoPark.Park>().clips;
-            var source=Part("한강 티라노 소리");
+            var source=Part("광장 티라노 소리");
             AudioSource Sound(int i,float volume)
             {
                 var a=source.AddComponent<AudioSource>();
@@ -59,7 +59,7 @@ namespace HanbitMuseum
             bool start=!Walking;
             StopActions();
             Walking=start;
-            waypoint=rex.transform.position.x<-7.6f ? 1 : 0;
+            waypoint=rex.transform.position.x<-3.8f ? 1 : 0;
         }
 
         public void ToggleRoar()
@@ -89,7 +89,7 @@ namespace HanbitMuseum
             if(Feeding) { StopActions(); return; }
             if(height>0 || view.transform.position.y>Eye+.1f)
             {
-                Tell("산책로로 내려와서 먹이를 주세요");
+                Tell("광장으로 내려와서 먹이를 주세요");
                 return;
             }
             var eye=Visitor;
@@ -99,10 +99,10 @@ namespace HanbitMuseum
             for(int i=0;i<72;i++)
             {
                 var p=eye+Quaternion.Euler(0,i*5,0)*(pos-eye).normalized*7.6f;
-                p.x=Mathf.Clamp(p.x,-21.4f,3.6f);
-                p.z=Mathf.Clamp(p.z,14.1f,17.6f);
+                p.x=Mathf.Clamp(p.x,-5,35);
+                p.z=Mathf.Clamp(p.z,-3.8f,3.3f);
                 float distance=Vector3.Distance(p,eye);
-                if(distance<7.25f || Vector3.Dot(pos-eye,p-eye)<0) continue;
+                if(distance<7.25f || distance>8.1f || Vector3.Dot(pos-eye,p-eye)<0) continue;
                 // Avoid crossing the viewer when choosing a diagonal approach.
                 var path=p-pos;
                 float u=Mathf.Clamp01(Vector3.Dot(eye-pos,path)/Mathf.Max(path.sqrMagnitude,.001f));

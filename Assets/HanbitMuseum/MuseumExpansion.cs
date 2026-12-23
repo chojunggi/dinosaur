@@ -266,7 +266,7 @@ namespace HanbitMuseum
             if(Arrival && Arrival.Guided) Arrival.Skip();
             if(!River)
             {
-                var root=new GameObject("한강공원 · 실제크기");
+                var root=new GameObject("광화문광장 · 실제크기");
                 root.transform.SetParent(transform,false);
                 root.SetActive(false);
                 River=root.AddComponent<RiverVisit>();

@@ -8,26 +8,31 @@ namespace HanbitMuseum.EditorTools
 {
     public static class MuseumExpansionCheck
     {
-        [MenuItem("Tools/Hanbit Museum/Validate River Visit")]
+        [MenuItem("Tools/Hanbit Museum/Validate Plaza Visit")]
         public static void CheckRiver()
         {
             const string path="RiverVisit/";
-            Mesh park=Resources.Load<Mesh>(path+"HanbitPark");
+            Mesh park=Resources.Load<Mesh>("PlazaDemo/Square");
             Mesh rex=Resources.Load<Mesh>(path+"OliveRex");
-            if(!park || park.subMeshCount!=2 || park.GetIndexCount(1)!=24)
-                throw new Exception("Park surface or water missing");
+            if(!park || park.subMeshCount!=1 || park.GetIndexCount(0)!=743874)
+                throw new Exception("Missing or stale Gwanghwamun Square mesh");
             if(!rex || rex.blendShapeCount!=56 || Mathf.Abs(rex.bounds.size.x-12)>.02f)
                 throw new Exception("Check OliveRex action frames and length");
-            foreach(string key in new[]{"Park","Sky","Water","OliveSkin"})
+            foreach(string key in new[]{"PlazaDemo/Bank","PlazaDemo/Day"})
+            {
+                var shader=Resources.Load<Shader>(key);
+                if(!shader || ShaderUtil.ShaderHasError(shader)) throw new Exception("Invalid shader "+key);
+            }
+            foreach(string key in new[]{"OliveSkin"})
             {
                 var m=Resources.Load<Material>(path+key);
                 if(!m || !m.shader || ShaderUtil.ShaderHasError(m.shader))
                     throw new Exception("River material missing or broken: "+key);
             }
-            foreach(string key in new[]{"RiverVisit/Olive","RiverVisit/Relief","RiverVisit/Guide",
-                "HanbitBank/Clouds","HanbitBank/Zelkova","HanbitBank/Surfaces","HanbitBank/Signs"})
+            foreach(string key in new[]{"RiverVisit/Olive","RiverVisit/Relief",
+                "HanbitBank/Clouds","HanbitBank/Zelkova","HanbitBank/Surfaces"})
                 if(!Resources.Load<Texture2D>(key)) throw new Exception("Missing texture "+key);
-            Debug.Log("RIVER PASS | 12 m, 56 poses (idle, walk, roar, bite), park, river, sky, materials");
+            Debug.Log("PLAZA PASS | 12 m, 56 poses (idle, walk, roar, bite), Gwanghwamun, sky, materials");
         }
 
         [MenuItem("Tools/Hanbit Museum/Validate Explorer Tools")]

@@ -39,9 +39,10 @@ namespace HanbitMuseum
             if(!item) throw new System.InvalidOperationException("Missing exhibit resource "+key);
             return item;
         }
-        Material Copy(string key)
+        Material plaza;
+        Material PlazaMaterial(string key)
         {
-            var m=new Material(Load<Material>(Folder+key));
+            var m=new Material(Load<Shader>("PlazaDemo/"+key));
             materials.Add(m);
             return m;
         }
@@ -53,17 +54,16 @@ namespace HanbitMuseum
         }
         public void Build()
         {
-            var park=Copy("Park");
-            foreach(var key in new[]{"Surfaces","Zelkova","Signs"})
-                park.SetTexture("_"+key,Load<Texture2D>("HanbitBank/"+key));
-            park.SetTexture("_Market",Load<Texture2D>(Folder+"Guide"));
-            var ground=Part("한강 산책로 • 100 m");
-            ground.AddComponent<MeshFilter>().sharedMesh=Load<Mesh>(Folder+"HanbitPark");
-            ground.AddComponent<MeshRenderer>().sharedMaterials=new[]{park,Copy("Water")};
-
-            var sky=Copy("Sky");
-            sky.SetTexture("_Clouds",Load<Texture2D>("HanbitBank/Clouds"));
-            view=Part("River camera").AddComponent<Camera>();
+            plaza=PlazaMaterial("Bank");
+            plaza.mainTexture=Load<Texture2D>("HanbitBank/Zelkova");
+            plaza.SetTexture("_Surface",Load<Texture2D>("HanbitBank/Surfaces"));
+            plaza.SetTexture("_Clouds",Load<Texture2D>("HanbitBank/Clouds"));
+            var ground=Part("광화문광장 · 세종대왕과 이순신 장군");
+            ground.AddComponent<MeshFilter>().sharedMesh=Load<Mesh>("PlazaDemo/Square");
+            ground.AddComponent<MeshRenderer>().sharedMaterial=plaza;
+            var sky=PlazaMaterial("Day");
+            sky.mainTexture=Load<Texture2D>("HanbitBank/Clouds");
+            view=Part("Plaza camera").AddComponent<Camera>();
             view.tag="MainCamera";
             view.gameObject.AddComponent<AudioListener>();
             view.clearFlags=CameraClearFlags.Skybox;
@@ -74,7 +74,7 @@ namespace HanbitMuseum
             view.useOcclusionCulling=false;
             view.allowHDR=false;
 
-            var sun=Part("한강 햇빛").AddComponent<Light>();
+            var sun=Part("광장 햇빛").AddComponent<Light>();
             sun.type=LightType.Directional;
             sun.transform.rotation=Quaternion.LookRotation(new Vector3(.57f,-.76f,.32f));
             sun.intensity=1.15f;
@@ -166,10 +166,8 @@ namespace HanbitMuseum
         {
             // Keep a child's eye height. Widen the framing on tall displays.
             StopActions();
-            rex.transform.SetPositionAndRotation(new Vector3(-7,.029f,14.85f),Quaternion.Euler(0,-13,0));
-            var target=new Vector3(-7.85f,2.65f,14.85f);
-            float distance=8.45f;
-            Spot(new Vector3(-7.35f,1.2f,14.85f-distance),target);
+            rex.transform.SetPositionAndRotation(new Vector3(0,.029f,-2.4f),Quaternion.Euler(0,24,0));
+            Spot(new Vector3(7.6f,Eye,-10f),new Vector3(-.6f,2.65f,-2.4f));
             view.fieldOfView=Mathf.Max(62, Camera.HorizontalToVerticalFieldOfView(85,Mathf.Max(.3f,view.aspect)));
         }
         public void Near()
@@ -179,10 +177,10 @@ namespace HanbitMuseum
             var offset=t.forward*2.95f;
             var eye=t.position-offset;
             eye.y=Eye;
-            if(eye.x>10 || eye.x< -29 || !Clear(eye)) eye+=2*offset;
+            if(!Clear(eye)) eye+=2*offset;
             Spot(eye,t.TransformPoint(-3,3.1f,0));
         }
-        public void Deck() => Spot(new Vector3(-25,6.4f,7.8f),new Vector3(-7,1.6f,17.2f));
+        public void Deck() => Spot(new Vector3(37,9,-8),new Vector3(-18,3,4));
 
         public bool Measuring { get; set; }
         float idleClock, petUntil;
@@ -203,6 +201,8 @@ namespace HanbitMuseum
                 if(!Feeding) MoveVisitor();
             }
             AnimateRex(dt);
+            var body=rex.transform;
+            plaza.SetVector("_Animal",new Vector4(body.position.x,body.position.z,body.right.x,body.right.z));
             UpdateHands(dt);
         }
 
@@ -268,26 +268,21 @@ namespace HanbitMuseum
             var pos=view.transform.position;
             if(height==0) pos.y=Mathf.MoveTowards(pos.y,1.2f,Time.deltaTime*4);
             var next=pos;
-            next.x=Mathf.Clamp(pos.x+step.x,-29,10);
+            next.x=Mathf.Clamp(pos.x+step.x,-38,62);
             if(Clear(next)) pos.x=next.x;
             next=pos;
-            next.z=Mathf.Clamp(pos.z+step.z,6.32f,23.8f);
+            next.z=Mathf.Clamp(pos.z+step.z,-10.8f,10);
             if(Clear(next)) pos.z=next.z;
             view.transform.position=pos;
         }
 
         bool Clear(Vector3 p)
         {
-            // Route around the animal, information board, benches and deck furniture.
-            var q=rex.transform.InverseTransformPoint(p);
-            if(Overlaps(q))
-                return false;
-            if(Mathf.Abs(p.x+14.24f)<.52f && Mathf.Abs(p.z-7.87f)<1.84f) return false;
-            if(Mathf.Abs(p.x+21.75f)<.98f && Mathf.Abs(p.z-7.58f)<1.08f) return false;
-            if(p.z<7.04f && Mathf.Abs(p.x+9.88f)<1.2f) return false;
-            if(p.z<6.92f && (Mathf.Abs(p.x+18.7f)<1.4f || Mathf.Abs(p.x+4.5f)<1.4f))
-                return false;
-            return true;
+            // Keep the visitor on the plaza, outside both monument plinths.
+            if(p.x < -38 || p.x > 62 || p.z < -10.8f || p.z > 10) return false;
+            if(Mathf.Abs(p.x+18)<5.3f && Mathf.Abs(p.z-4)<5.9f) return false;
+            if(Mathf.Abs(p.x-48)<4.6f && Mathf.Abs(p.z-4)<4.6f) return false;
+            return !Overlaps(rex.transform.InverseTransformPoint(p));
         }
     }
 }
