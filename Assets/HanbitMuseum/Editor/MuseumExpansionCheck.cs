@@ -64,6 +64,11 @@ namespace HanbitMuseum.EditorTools
         [MenuItem("Tools/Hanbit Museum/Validate Aquarium")]
         public static void CheckAquarium()
         {
+            var interior=Resources.Load<Shader>("HanbitInterior");
+            if(!interior || !interior.isSupported || ShaderUtil.ShaderHasError(interior) ||
+               !Resources.Load<TextAsset>("HanbitAtrium") || !Resources.Load<TextAsset>("HanbitOcean") ||
+               !Resources.Load<Texture2D>("HanbitDepth"))
+                throw new Exception("Check Hanbit interior shader, geometry and depth texture");
             var shader=Resources.Load<Shader>("HanbitTankGlass");
             if(!shader || !shader.isSupported || ShaderUtil.ShaderHasError(shader))
                 throw new Exception("Tank glass shader failed");

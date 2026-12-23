@@ -8,7 +8,7 @@ namespace HanbitMuseum
     {
         readonly Material navy, teal, light, brass, tile, glass;
         readonly Transform[] leaves = new Transform[2];
-        Transform gallery;
+        Transform gallery, depth;
         public bool Opening { get; private set; }
         float start;
         public float Fade => Opening ? Mathf.SmoothStep(0,1,(Time.unscaledTime-start-.62f)/.32f) : 0;
@@ -78,29 +78,42 @@ namespace HanbitMuseum
             {
                 gallery=new GameObject("흰수염고래 · 파노라마 수조").transform;
                 gallery.SetParent(ocean,false);
-                Box(gallery,tile,0,-.09f,38,40,.18f,76);
-                Box(gallery,navy,0,15,38,40,.3f,76);
-                Box(gallery,navy,0,7.5f,76,40,15,.3f);
-                Box(gallery,glass,0,7.5f,0,40,15,.025f);
-                Box(gallery,navy,0,.24f,.1f,40,.48f,.35f);
-                Box(gallery,light,0,.48f,.26f,40,.04f,.06f);
-                Box(gallery,brass,0,.78f,.84f,40,.06f,.08f);
-                for(int i=-9;i<=9;i+=2)
+                if(HanbitInterior.Install(gallery,true,glass))
                 {
-                    Box(gallery,navy,i*2,.39f,.84f,.06f,.78f,.06f);
-                    Box(gallery,navy,i*2,.003f,38,.024f,.006f,76);
+                    depth=gallery.Find("Ocean panorama/depth");
+                    Box(gallery,navy,-19.9f,7.5f,38,.18f,15,78);
+                    Box(gallery,navy,19.9f,7.5f,38,.18f,15,78);
+                    Box(gallery,brass,0,.78f,.65f,39,.05f,.06f);
+                    for(int i=-9;i<=9;i+=2)
+                        Box(gallery,navy,i*2,.39f,.65f,.06f,.78f,.06f);
                 }
-                for(int i=1;i<38;i++)
-                    Box(gallery,navy,0,.003f,i*2,40,.006f,.025f);
-                foreach(int s in new[]{-1,1})
+                else
                 {
-                    Box(gallery,navy,s*19.7f,7.5f,38,.6f,15,76);
-                    Box(gallery,navy,s*8.6f,7.5f,.13f,.28f,15,.38f);
-                    Box(gallery,light,s*8.6f,7.5f,.33f,.055f,15,.03f);
-                    Box(gallery,teal,s*18,2.6f,38,.15f,.14f,76);
+                    Box(gallery,tile,0,-.09f,38,40,.18f,76);
+                    Box(gallery,navy,0,15,38,40,.3f,76);
+                    Box(gallery,navy,0,7.5f,76,40,15,.3f);
+                    Box(gallery,glass,0,7.5f,0,40,15,.025f);
+                    Box(gallery,navy,0,.24f,.1f,40,.48f,.35f);
+                    Box(gallery,light,0,.48f,.26f,40,.04f,.06f);
+                    Box(gallery,brass,0,.78f,.84f,40,.06f,.08f);
+                    for(int i=-9;i<=9;i+=2)
+                    {
+                        Box(gallery,navy,i*2,.39f,.84f,.06f,.78f,.06f);
+                        Box(gallery,navy,i*2,.003f,38,.024f,.006f,76);
+                    }
+                    for(int i=1;i<38;i++)
+                        Box(gallery,navy,0,.003f,i*2,40,.006f,.025f);
+                    foreach(int s in new[]{-1,1})
+                    {
+                        Box(gallery,navy,s*19.7f,7.5f,38,.6f,15,76);
+                        Box(gallery,navy,s*8.6f,7.5f,.13f,.28f,15,.38f);
+                        Box(gallery,light,s*8.6f,7.5f,.33f,.055f,15,.03f);
+                        Box(gallery,teal,s*18,2.6f,38,.15f,.14f,76);
+                    }
                 }
             }
             gallery.localPosition=Vector3.forward*front;
+            if(depth) depth.localPosition=Vector3.back*front;
             if(!gallery.gameObject.activeSelf) gallery.gameObject.SetActive(true);
         }
         public void HideGallery() { if(gallery && gallery.gameObject.activeSelf) gallery.gameObject.SetActive(false); }

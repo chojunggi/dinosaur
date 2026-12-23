@@ -89,8 +89,9 @@ namespace HanbitMuseum
             }
             bool frame=mainHall && HallRex && Letters && Resources.Load<Shader>("HanbitGuests");
             float gateX=frame ? FirstEncounter.GateX : 20.65f;
-            gates[0]=Door(new Vector3(-gateX,0,2),-90,"공룡관","01    DINOSAURS",2);
-            gates[1]=Door(new Vector3(gateX,0,2),90,"아쿠아리움","02    AQUARIUM",1,true);
+            float gateZ=frame ? 6.4f : 2f;
+            gates[0]=Door(new Vector3(-gateX,0,gateZ),-90,"공룡관","01    DINOSAURS",2);
+            gates[1]=Door(new Vector3(gateX,0,gateZ),90,"아쿠아리움","02    AQUARIUM",1,true);
             Aquarium=new Aquarium(gates[1],finishes);
             gates[2]=Door(new Vector3(-11,0,43.4f),0,"본관","HANBIT    MUSEUM",2);
             gates[2].gameObject.SetActive(false);
@@ -166,6 +167,7 @@ namespace HanbitMuseum
                 if(!part)continue;
                 var copy=Instantiate(part,annex,false);
                 foreach(var collider in copy.GetComponentsInChildren<Collider>()) collider.enabled=false;
+                foreach(var renderer in copy.GetComponentsInChildren<Renderer>()) renderer.enabled=true;
             }
             var sky=hall.Find(x=>x.name=="Summer sky");
             if(sky) Instantiate(sky,gallery,false).transform.localScale=Vector3.one*240;

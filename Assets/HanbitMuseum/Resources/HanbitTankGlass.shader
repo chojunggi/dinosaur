@@ -16,7 +16,7 @@ Shader "Hanbit/TankGlass"
             {
                 Vary o;
                 o.pos=UnityObjectToClipPos(v);
-                o.xy=v.xy*float2(40,15);
+                o.xy=v.xy*float2(length(unity_ObjectToWorld._m00_m10_m20),length(unity_ObjectToWorld._m01_m11_m21));
                 return o;
             }
             fixed4 frag(Vary i):SV_Target

@@ -62,6 +62,43 @@ namespace HanbitMuseum
             }
             var desk=hall.Find("Foyer/Reception");
             if(desk) desk.localPosition+=Vector3.right*2.15f;
+            if(HanbitInterior.Install(transform,false))
+            {
+                // The source model includes the island and railing. Keep the live animal and label.
+                if(island && anchor)
+                {
+                    island.gameObject.SetActive(false);
+                    anchor.localPosition=new Vector3(anchor.localPosition.x,.36f,anchor.localPosition.z);
+                }
+                // Retain the legacy hall shell and collision, including the rear gallery.
+                // Hide only the old front ceiling and decorative objects that overlap the new meshes.
+                var roof=hall.Find("Roof");
+                if(roof)
+                    foreach(Transform part in roof)
+                        if(part.localPosition.z<13)
+                            foreach(var renderer in part.GetComponentsInChildren<Renderer>())
+                                renderer.enabled=false;
+                var flight=hall.Find("Flight");
+                if(flight)
+                    foreach(Transform part in flight)
+                        if(part.localPosition.z<14)
+                            foreach(var renderer in part.GetComponentsInChildren<Renderer>())
+                                renderer.enabled=false;
+                var graphics=hall.Find("Graphics");
+                if(graphics)
+                    foreach(Transform part in graphics)
+                        if(part.name.StartsWith("Suspended wayfinding") && part.localPosition.z<13)
+                            foreach(var renderer in part.GetComponentsInChildren<Renderer>())
+                                renderer.enabled=false;
+                // Invisible boundaries match the two existing passageways.
+                Box("Exhibit backdrop",stone,0,4.5f,12.8f,18,9,.28f,true).GetComponent<Renderer>().enabled=false;
+                foreach(int side in new[]{-1,1})
+                {
+                    Box("Side lining",stone,side*13.55f,4.5f,-2.5f,.28f,9,31,true).GetComponent<Renderer>().enabled=false;
+                    Box("Oak backing",oak,side*14.18f,4,0,.24f,8,26);
+                }
+                return;
+            }
             // Open ends of the back screen leave 5 m aisles on each side.
             Box("Exhibit backdrop",stone,0,4.5f,12.8f,18,9,.28f,true);
             Box("Backdrop base",green,0,1.1f,12.62f,18,2.2f,.1f);
