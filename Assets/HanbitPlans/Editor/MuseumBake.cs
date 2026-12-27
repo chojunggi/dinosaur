@@ -22,57 +22,113 @@ public sealed class MuseumBake {
     static Transform[] Children(Transform t)=>t.Cast<Transform>().ToArray();
     static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
 
-    // Generate only on a fresh checkout. Never rebuild over edited content.
+    // Background import may only use an additive scene. Explicit menu actions
+    // use Single so they never depend on activating an untitled additive scene.
     [InitializeOnLoadMethod]
     static void FirstImport(){
         if(Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess())return;
         EditorApplication.delayCall+=()=>{
             if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
-                Directory.Exists(Output) || SessionState.GetBool("HanbitPlans.tried",false))return;
+                EditorApplication.isUpdating || Directory.Exists(Output) ||
+                SessionState.GetBool("HanbitPlans.tried",false))return;
             SessionState.SetBool("HanbitPlans.tried",true);
-            Create();
+            Build(true);
         };
     }
+
+    static bool CanReplaceCurrent(){
+        if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling)return false;
+        if(!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return false;
+        for(int i=0;i<SceneManager.sceneCount;i++){
+            if(!SceneManager.GetSceneAt(i).isDirty)continue;
+            Debug.LogWarning("Save your scene before opening the editable museum.");
+            return false;
+        }
+        return true;
+    }
+
     [MenuItem("Hanbit/Plans/Open editable museum")]
     static void Open(){
-        if(EditorApplication.isPlayingOrWillChangePlaymode)return;
-        if(!File.Exists(ScenePath))Create();
-        if(EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())EditorSceneManager.OpenScene(ScenePath);
+        if(!File.Exists(ScenePath)){Create();return;}
+        if(SceneManager.GetActiveScene().path==ScenePath)return;
+        if(CanReplaceCurrent())EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
     }
+
     [MenuItem("Hanbit/Plans/1 Create editable museum")]
     public static void Create(){
-        Check(!EditorApplication.isPlayingOrWillChangePlaymode && !EditorApplication.isCompiling,"Exit Play Mode first.");
         if(File.Exists(ScenePath)){
             Selection.activeObject=AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
             Debug.Log("Existing scene preserved: "+ScenePath);return;
         }
-        Check(!Directory.Exists(Output),"Exhibition already exists. Inspect it before retrying.");
+        if(!CanReplaceCurrent())throw new OperationCanceledException("Scene creation cancelled. Current scene preserved.");
+        Build(false);
+    }
+
+    static void Build(bool background){
+        bool reuse=Directory.Exists(Output);
+        Check(!reuse || !Directory.EnumerateFileSystemEntries(Output).Any(),
+              "Exhibition contains files. Existing assets were preserved.");
         var previous=SceneManager.GetActiveScene();
+        var setup=EditorSceneManager.GetSceneManagerSetup();
+        bool restore=setup.Length>0 && setup.All(entry=>!string.IsNullOrEmpty(entry.path));
         Scene copy=default;
+        bool ownsOutput=false;
         try{
-            Check(!string.IsNullOrEmpty(AssetDatabase.CreateFolder("Assets/HanbitPlans","Exhibition")),"Cannot create Exhibition folder");
-            copy=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Additive);
-            Check(SceneManager.SetActiveScene(copy),"Cannot activate copy");
+            copy=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,
+                background?NewSceneMode.Additive:NewSceneMode.Single);
+            if(background){
+                if(copy.IsValid() && copy.isLoaded && SceneManager.GetActiveScene()!=copy)
+                    SceneManager.SetActiveScene(copy);
+                if(!copy.IsValid() || !copy.isLoaded || SceneManager.GetActiveScene()!=copy){
+                    Debug.Log("Automatic setup deferred. Use Hanbit > Plans > Open editable museum.");
+                    return;
+                }
+            }
+            Check(copy.IsValid() && copy.isLoaded && SceneManager.GetActiveScene()==copy,
+                  "Unity did not open an empty museum scene. Exit Prefab Mode and try again.");
+            if(!reuse){
+                var guid=AssetDatabase.CreateFolder("Assets/HanbitPlans","Exhibition");
+                Check(!string.IsNullOrEmpty(guid) && AssetDatabase.GUIDToAssetPath(guid)==Output,
+                      "Cannot create Exhibition folder");
+            }
+            ownsOutput=true;
             var builder=new MuseumBake();
             builder.ConvertScene();
+            Check(builder.root.gameObject.scene==copy,"Museum root belongs to another scene");
             EditorSceneManager.MarkSceneDirty(copy);
             Check(EditorSceneManager.SaveScene(copy,ScenePath),"Save failed");
-            SceneManager.SetActiveScene(previous);
-            EditorSceneManager.CloseScene(copy,true);
-            copy=EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Additive);
+            if(background){
+                RestoreActive(previous);
+                EditorSceneManager.CloseScene(copy,true);
+            }
+            copy=EditorSceneManager.OpenScene(ScenePath,background?OpenSceneMode.Additive:OpenSceneMode.Single);
             Validate(copy);
             Selection.activeObject=AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
             Debug.Log("Hanbit editable scene saved and reloaded. "+ScenePath);
         }catch{
-            SceneManager.SetActiveScene(previous);
-            if(copy.IsValid()&&copy.isLoaded)EditorSceneManager.CloseScene(copy,true);
-            if(AssetDatabase.IsValidFolder(Output))AssetDatabase.MoveAsset(Output,AssetDatabase.GenerateUniqueAssetPath(Output+"_Incomplete"));
+            if(!background && copy.IsValid() && copy.isLoaded){
+                if(restore)EditorSceneManager.RestoreSceneManagerSetup(setup);
+                else EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
+            }
+            if(background){CloseTemporary(previous,copy);copy=default;}
+            if(ownsOutput && AssetDatabase.IsValidFolder(Output)){
+                string backup=AssetDatabase.GenerateUniqueAssetPath(Output+"_Incomplete");
+                string error=AssetDatabase.MoveAsset(Output,backup);
+                if(!string.IsNullOrEmpty(error))Debug.LogWarning(error);
+            }
             throw;
         }finally{
-            SceneManager.SetActiveScene(previous);
-            if(copy.IsValid()&&copy.isLoaded)EditorSceneManager.CloseScene(copy,true);
+            if(background)CloseTemporary(previous,copy);
             EditorUtility.ClearProgressBar();
         }
+    }
+    static void RestoreActive(Scene previous){
+        if(previous.IsValid() && previous.isLoaded && SceneManager.GetActiveScene()!=previous)
+            SceneManager.SetActiveScene(previous);
+    }
+    static void CloseTemporary(Scene previous,Scene copy){
+        RestoreActive(previous);
+        if(copy.IsValid() && copy.isLoaded && copy!=previous)EditorSceneManager.CloseScene(copy,true);
     }
     public static void Validate(Scene scene){
         var all=scene.GetRootGameObjects().SelectMany(g=>g.GetComponentsInChildren<Transform>(true)).ToArray();
