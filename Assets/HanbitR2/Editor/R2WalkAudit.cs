@@ -48,7 +48,7 @@ public static class R2WalkAudit {
             string path=SessionState.GetString(K+"prior","");
             EditorSceneManager.playModeStartScene=path==""?null:AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
             if(!File.Exists(Path.Combine(folder,"Report.txt")))return;
-            ZipFile.CreateFromDirectory(folder,folder+".zip",CompressionLevel.Fastest,false);
+            ZipFile.CreateFromDirectory(folder,folder+".zip",System.IO.Compression.CompressionLevel.Fastest,false);
             Debug.Log("Audit: "+folder+".zip");
             EditorUtility.RevealInFinder(folder+".zip");return;
         }
