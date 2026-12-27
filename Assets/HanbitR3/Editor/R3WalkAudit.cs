@@ -15,8 +15,8 @@ public static class R3WalkAudit {
     static double arrival;
     static bool offered;
     static readonly Vector2[] route={
-        new Vector2(.60f,-21),new Vector2(.60f,-19.42f),new Vector2(-.60f,-18.10f),
-        new Vector2(-.60f,-16.45f),new Vector2(.72f,-13.2f),new Vector2(.72f,-11.2f),
+        new Vector2(0,-23),new Vector2(0,-21.5f),new Vector2(0,-17),
+        new Vector2(0,-15.14f),new Vector2(0,-14.9f),new Vector2(0,-11.2f),
         new Vector2(0,-7),new Vector2(10,-7),new Vector2(10,14),new Vector2(16.85f,14),
         new Vector2(16.85f,26.7f),new Vector2(18.75f,26.7f),new Vector2(18.75f,14),
         new Vector2(22.2f,14),new Vector2(22.2f,23.4f),new Vector2(12.65f,23.4f),
@@ -76,12 +76,12 @@ public static class R3WalkAudit {
                 Physics.SyncTransforms();
                 Vector3 p=walker.player.transform.position;
                 Log("START "+p.ToString("F4"));
-                if(Vector2.Distance(new Vector2(p.x,p.z),new Vector2(0,-27))>.3f)throw new Exception("Not at cave entrance");
+                if(Vector2.Distance(new Vector2(p.x,p.z),new Vector2(0,-35))>.3f)throw new Exception("Not at cave entrance");
             }
             if(!encounter)encounter=walker.GetComponent<FirstEncounter>();
             if(!encounter || !encounter.Ready)throw new Exception("R3 sequence not initialized");
             if(shot++==0){
-                Capture("01-Entrance",walker.eye.transform.position,new Vector3(0,1.88f,-22),65);return;
+                Capture("01-Entrance",walker.eye.transform.position,new Vector3(0,3.86f,-22),54);return;
             }
             var body=walker.player.transform;
             // Through the reveal use real elapsed time so the family can lead. Fast-forward the long walk only.
@@ -93,12 +93,23 @@ public static class R3WalkAudit {
                     if(arrival==0){
                         arrival=EditorApplication.timeSinceStartup;
                         Log("Point "+j+" eye "+eye.ToString("F4"));
-                        if(j==0)Capture("02-Fossils",eye,new Vector3(.15f,1.02f,-18),65);
-                        if(j==3)Capture("03-Claws",eye,new Vector3(-.4f,1.45f,1),65);
+                        if(j==1)Capture("02-Fossils",eye,new Vector3(0,1.23f,-12),65);
+                        if(j==3){
+                            if(!encounter.DoorClosed)throw new Exception("Door opened before 3m");
+                            Capture("03a-Closed",eye,new Vector3(0,1.05f,-12),65);
+                        }
                         if(j==6)Capture("04-Hall",eye,new Vector3(0,2.48f,1),65);
                         if(j==10)Capture("07-Stairs",eye,new Vector3(18.75f,3,20),65);
                     }
                     double elapsed=EditorApplication.timeSinceStartup-arrival;
+                    if(j==4){
+                        if(!encounter.DoorOpen){
+                            if(elapsed>10)throw new Exception("D02 failed to open");
+                            return;
+                        }
+                        Capture("03b-Claws",eye,new Vector3(0,1.05f,-12),65);
+                        Log("D02 open and threshold released");
+                    }
                     if(j==6){
                         if(!encounter.MetRex || elapsed<2.5)return;
                         if(!offered){
@@ -132,7 +143,7 @@ public static class R3WalkAudit {
             if(j==route.Length){
                 if(!encounter.MetRex || !encounter.Ate || !encounter.Measured || !encounter.Roared ||
                    !encounter.MetA || !encounter.MetB)throw new Exception("Incomplete sequence");
-                Log("PASS: entrance, cave, feeding, call, scale, platforms A and B");Stop();
+                Log("PASS: skull, cave, double doors, feeding, call, scale, platforms A and B");Stop();
             }
         }catch(Exception ex){Log("FAILED: "+ex);Stop();}
     }

@@ -5,6 +5,23 @@ namespace HanbitPlans {
 [RequireComponent(typeof(R2Walker))]
 public sealed class FirstEncounter : MonoBehaviour {
     // All thresholds follow the visitor. Looking around and walking back are always allowed.
+    [Header("Rev C • D02")]
+    [SerializeField] Transform leftLeaf, leftTrim, rightLeaf, rightTrim;
+    [SerializeField] BoxCollider threshold;
+    float opening;
+    Quaternion leftRest,rightRest;
+    public bool DoorOpen => opening>=1f && !threshold.enabled;
+    public bool DoorClosed => opening<=0f && threshold.enabled;
+    // One reveal per visit. The passage stays clear on the return trip.
+    void OpenPassage(Vector3 p,float dt){
+        if(opening>=1)return;
+        if(opening==0 && p.z<threshold.transform.position.z-3f)return;
+        opening=Mathf.Min(1f,opening+dt*.5f);
+        float angle=Mathf.SmoothStep(0,94,opening);
+        leftLeaf.localRotation=leftTrim.localRotation=leftRest*Quaternion.Euler(0,-angle,0);
+        rightLeaf.localRotation=rightTrim.localRotation=rightRest*Quaternion.Euler(0,angle,0);
+        if(opening>=1f)threshold.enabled=false;
+    }
     R2Walker walk;
     Transform player;
     Pose adult,child,rex,diplo,titan;
@@ -92,6 +109,9 @@ public sealed class FirstEncounter : MonoBehaviour {
         walk=GetComponent<R2Walker>();player=walk.player.transform;last=player.position;walk.MoveSpeed=1.55f;
         var visitors=transform.Find("04_Visitors");
         adult=Bind(visitors.Find("Guide man"),0);child=Bind(visitors.Find("Guide boy"),0);
+        if(!leftLeaf || !rightLeaf || !leftTrim || !rightTrim || !threshold)
+            throw new System.InvalidOperationException("R3 D02 door references missing");
+        leftRest=leftLeaf.localRotation;rightRest=rightLeaf.localRotation;
         guideZ=adult.t.position.z;
         foreach(Transform t in visitors)
             if(t!=adult.t && t!=child.t && t.position.z<0 && t.GetComponent<MeshFilter>())audience.Add(Bind(t,0));
@@ -152,14 +172,13 @@ public sealed class FirstEncounter : MonoBehaviour {
         var clip=AudioClip.Create("Encounter "+type,data.Length,1,rate,false);clip.SetData(data,0);return clip;
     }
     static float PathX(float z){
-        if(z< -21)return Mathf.Lerp(-.08f,.60f,Ease(-24.1f,-21,z));
-        if(z< -16.45f)return Mathf.Lerp(.6f,-.6f,Ease(-19.42f,-18.1f,z));
-        if(z< -11.2f)return Mathf.Lerp(-.6f,.72f,Ease(-16.45f,-13.2f,z));
-        return Mathf.Lerp(.72f,-1.55f,Ease(-11.2f,-5,z));
+        if(z< -21)return Mathf.Lerp(-1.51f,-.4f,Ease(-29,-21,z));
+        return Mathf.Lerp(-.4f,-1.55f,Ease(-11.2f,-5,z));
     }
     void Family(Vector3 p,float dt){
         float prev=guideZ;
-        float aim=Mathf.Min(-4.85f,p.z+3.1f);
+        float aim=Mathf.Min(-4.85f,p.z+Mathf.Lerp(6,3.1f,Ease(-35,-22,p.z)));
+        if(!DoorOpen)aim=Mathf.Min(aim,threshold.transform.position.z-1f);
         guideZ=Mathf.MoveTowards(guideZ,Mathf.Max(guideZ,aim),dt*1.85f);
         float speed=Mathf.Min(1,(guideZ-prev)/Mathf.Max(dt,.001f));
         stepPhase+=(guideZ-prev)*5.5f;
@@ -185,6 +204,7 @@ public sealed class FirstEncounter : MonoBehaviour {
         }
         if(!breathed && p.z> -22){breathed=true;sound.PlayOneShot(breath,.29f);}
         if(!stomped && p.z> -17){stomped=true;sound.PlayOneShot(foot,.54f);}
+        OpenPassage(p,Time.deltaTime);
         Family(p,dt);
         blend=Mathf.MoveTowards(blend,Ease(-13,-8,p.z),dt*.75f);reveal.intensity=blend*1.48f;
         near=p.z>=-8.3f && p.z< -2.8f && Mathf.Abs(p.x)<7.5f && p.y<1;
