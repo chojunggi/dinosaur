@@ -16,7 +16,7 @@ public static class R3WalkAudit {
     static bool offered;
     static readonly Vector2[] route={
         new Vector2(0,-23),new Vector2(0,-21.5f),new Vector2(0,-17),
-        new Vector2(0,-15.14f),new Vector2(0,-14.9f),new Vector2(0,-11.2f),
+        new Vector2(0,-15.14f),new Vector2(0,-14.9f),new Vector2(0,-12.30f),
         new Vector2(0,-7),new Vector2(10,-7),new Vector2(10,14),new Vector2(16.85f,14),
         new Vector2(16.85f,26.7f),new Vector2(18.75f,26.7f),new Vector2(18.75f,14),
         new Vector2(22.2f,14),new Vector2(22.2f,23.4f),new Vector2(12.65f,23.4f),
@@ -81,7 +81,7 @@ public static class R3WalkAudit {
             if(!encounter)encounter=walker.GetComponent<FirstEncounter>();
             if(!encounter || !encounter.Ready)throw new Exception("R3 sequence not initialized");
             if(shot++==0){
-                Capture("01-Entrance",walker.eye.transform.position,new Vector3(0,3.86f,-22),54);return;
+                Capture("01-Entrance",walker.eye.transform.position,new Vector3(0,4.96f,-22),54);return;
             }
             var body=walker.player.transform;
             // Through the reveal use real elapsed time so the family can lead. Fast-forward the long walk only.
@@ -93,13 +93,17 @@ public static class R3WalkAudit {
                     if(arrival==0){
                         arrival=EditorApplication.timeSinceStartup;
                         Log("Point "+j+" eye "+eye.ToString("F4"));
-                        if(j==1)Capture("02-Fossils",eye,new Vector3(0,1.23f,-12),65);
+                        if(j==1)Capture("02-Fossils",eye,new Vector3(0,2.33f,-12),65);
                         if(j==3){
                             if(!encounter.DoorClosed)throw new Exception("Door opened before 3m");
-                            Capture("03a-Closed",eye,new Vector3(0,1.05f,-12),65);
+                            Capture("03a-Closed",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
+                        }
+                        if(j==5){
+                            CheckVault(eye);
+                            Capture("03c-Threshold",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
                         }
                         if(j==6){
-                            if(!encounter.Uncovered)throw new Exception("E01 curtain still down");
+                            if(Mathf.Abs(eye.y-1.10f)>.09f)throw new Exception("Incorrect hall floor height");
                             Capture("04-Hall",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
                         }
                         if(j==10)Capture("07-Stairs",eye,new Vector3(18.75f,3,20),65);
@@ -110,7 +114,7 @@ public static class R3WalkAudit {
                             if(elapsed>10)throw new Exception("D02 failed to open");
                             return;
                         }
-                        if(!encounter.LegsOnly)throw new Exception("D02 early reveal");
+                        CheckVault(eye);
                         Capture("03b-Claws",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
                         Log("D02 open and threshold released");
                     }
@@ -150,6 +154,49 @@ public static class R3WalkAudit {
                 Log("PASS: skull, cave, double doors, feeding, call, scale, platforms A and B");Stop();
             }
         }catch(Exception ex){Log("FAILED: "+ex);Stop();}
+    }
+    // Test the actual vault mesh independently of framing or physics colliders.
+    static bool Blocked(Vector3 from,Vector3 to,Vector3[] vertices,int[] indices){
+        Vector3 d=to-from;
+        for(int i=0;i<indices.Length;i+=3){
+            Vector3 a=vertices[indices[i]];
+            Vector3 u=vertices[indices[i+1]]-a,v=vertices[indices[i+2]]-a;
+            Vector3 h=Vector3.Cross(d,v);
+            float det=Vector3.Dot(u,h);
+            if(Mathf.Abs(det)<1e-7f)continue;
+            Vector3 s=from-a;
+            float x=Vector3.Dot(s,h)/det;
+            if(x<0 || x>1)continue;
+            Vector3 q=Vector3.Cross(s,u);
+            float y=Vector3.Dot(d,q)/det;
+            if(y<0 || x+y>1)continue;
+            float t=Vector3.Dot(v,q)/det;
+            if(t>0 && t<1)return true;
+        }
+        return false;
+    }
+    static void CheckVault(Vector3 eye){
+        if(Mathf.Abs(eye.y-2.20f)>.065f)throw new Exception("Incorrect approach height");
+        var vault=GameObject.Find("D02_Vault_M010").GetComponent<MeshFilter>();
+        var mesh=vault.sharedMesh;
+        var vertices=mesh.vertices;
+        var triangles=mesh.triangles;
+        for(int i=0;i<vertices.Length;i++)vertices[i]=vault.transform.TransformPoint(vertices[i]);
+        var rex=encounter.ExhibitRex;
+        if(!rex)throw new Exception("T. rex missing");
+        // Landmarks in the exhibit mesh's local space. Shins first, then chin,
+        // both small arms, abdomen and tail.
+        Vector3[] marks={
+            new Vector3(-.79f,.67f,-.75f),new Vector3(.77f,.82f,1.07f),
+            new Vector3(-4.84f,1.17f,-.46f),new Vector3(-2.70f,1.20f,-.43f),
+            new Vector3(-2.72f,1.20f,.89f),new Vector3(.01f,1.90f,0),
+            new Vector3(5.30f,3.30f,.50f)};
+        for(int i=0;i<marks.Length;i++){
+            var target=rex.TransformPoint(marks[i]);
+            if(Blocked(eye,target,vertices,triangles)!=(i>=2))
+                throw new Exception("Unexpected vault sightline at landmark "+i);
+        }
+        Log("Vault sightlines passed at "+eye.ToString("F3"));
     }
     static void Capture(string file,Vector3 at,Vector3 goal,float angle){
         Camera cam=walker.eye;

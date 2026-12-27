@@ -8,13 +8,9 @@ public sealed class FirstEncounter : MonoBehaviour {
     [Header("Rev C • D02")]
     [SerializeField] Transform leftLeaf, leftTrim, rightLeaf, rightTrim;
     [SerializeField] BoxCollider threshold;
-    [SerializeField] Transform curtain, braid;
-    Vector3 clothScale, braidScale;
+    public Transform ExhibitRex => rex.t;
     float initialFov;
     bool passed;
-    public bool LegsOnly => DoorOpen && curtain.gameObject.activeSelf &&
-                            curtain.localScale==clothScale && braid.localScale==braidScale;
-    public bool Uncovered => !curtain.gameObject.activeSelf && !braid.gameObject.activeSelf;
     float opening;
     Quaternion leftRest,rightRest;
     public bool DoorOpen => opening>=1f && !threshold.enabled;
@@ -118,8 +114,6 @@ public sealed class FirstEncounter : MonoBehaviour {
         adult=Bind(visitors.Find("Guide man"),0);child=Bind(visitors.Find("Guide boy"),0);
         if(!leftLeaf || !rightLeaf || !leftTrim || !rightTrim || !threshold)
             throw new System.InvalidOperationException("R3 D02 door references missing");
-        if(!curtain || !braid)throw new System.InvalidOperationException("Missing E01 reveal");
-        clothScale=curtain.localScale;braidScale=braid.localScale;
         initialFov=walk.eye.fieldOfView;
         leftRest=leftLeaf.localRotation;rightRest=rightLeaf.localRotation;
         guideZ=adult.t.position.z;
@@ -181,31 +175,20 @@ public sealed class FirstEncounter : MonoBehaviour {
         }
         var clip=AudioClip.Create("Encounter "+type,data.Length,1,rate,false);clip.SetData(data,0);return clip;
     }
-    // The cloth is just behind the rail. Its hem masks the jaw and arms even
-    // when looking sideways. Only lift after the child crosses the threshold.
+    // The aperture is built into the rock. Keep the view manually steerable.
     void FrameFirstVisit(float z){
-        if(passed)return;
+        if(passed || walk.eye.stereoEnabled)return;
         float offset=z-threshold.transform.position.z;
-        float lift=DoorOpen ? Ease(.3f,3.35f,offset):0f;
-        var scale=new Vector3(1,Mathf.Lerp(1,.015f,lift),1);
-        curtain.localScale=Vector3.Scale(clothScale,scale);
-        braid.localScale=Vector3.Scale(braidScale,scale);
-        bool down=lift<1;
-        if(curtain.gameObject.activeSelf!=down){
-            curtain.gameObject.SetActive(down);
-            braid.gameObject.SetActive(down);
-        }
-        // Keep headset projection and tracking intact. No camera lock on desktop or touch.
-        if(!walk.eye.stereoEnabled){
-            float focus=Ease(-7,-3,offset)*(1-Ease(.3f,4.8f,offset));
-            walk.eye.fieldOfView=Mathf.Lerp(initialFov,Mathf.Min(25f,initialFov),focus);
-            if(focus>0 || !walk.enabled)walk.FramePitch(13f*focus);
-        }
-        if(offset>=4.8f && DoorOpen)passed=true;
+        float focus=Ease(-10,-3,offset)*(1-Ease(.1f,4.5f,offset));
+        float slope=Ease(-13,-3,offset)-Ease(1.35f,4.9f,offset);
+        walk.eye.fieldOfView=Mathf.Lerp(initialFov,Mathf.Min(32f,initialFov),focus);
+        walk.FramePitch(17.35f*slope);
+        if(offset>=4.9f && DoorOpen)passed=true;
     }
+    static float FloorY(float z) => 1.10f*Mathf.Clamp01((-8.5f-z)/3.5f);
     static float PathX(float z){
         if(z< -21)return Mathf.Lerp(-1.51f,-.72f,Ease(-29,-21,z));
-        return Mathf.Lerp(-.72f,-1.55f,Ease(-11.2f,-5,z));
+        return Mathf.Lerp(-.72f,-1.55f,Ease(-8.5f,-5,z));
     }
     void Family(Vector3 p,float dt){
         float prev=guideZ;
@@ -218,8 +201,11 @@ public sealed class FirstEncounter : MonoBehaviour {
         if(settled && speed==0 && oldArm==arm) return;
         settled=speed==0;
         float x=PathX(guideZ);
-        adult.t.position=new Vector3(x-.24f,0,guideZ);
-        child.t.position=new Vector3(x+.24f,0,guideZ);
+        // Single file on the left through the narrow passage.
+        float file=Ease(-18,-15.8f,guideZ)*(1-Ease(-8.5f,-6.2f,guideZ));
+        float adultZ=guideZ-.65f*file;
+        adult.t.position=new Vector3(Mathf.Lerp(x-.24f,-.59f,file),FloorY(adultZ),adultZ);
+        child.t.position=new Vector3(Mathf.Lerp(x+.24f,-.535f,file),FloorY(guideZ),guideZ);
         adult.Walk(stepPhase,speed,arm,false);child.Walk(stepPhase,speed,arm,true);
         if(arm!=oldArm)foreach(var a in audience)a.Head(new Vector3(0,.8f,0),Quaternion.Euler(-18*arm,0,0),Vector3.zero);
     }
