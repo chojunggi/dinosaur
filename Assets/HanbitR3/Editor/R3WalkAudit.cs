@@ -1,0 +1,158 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
+
+namespace HanbitPlans {
+[InitializeOnLoad]
+public static class R3WalkAudit {
+    const string K="Hanbit.R3.Run", SceneFile="Assets/HanbitR3/HanbitR3.unity";
+    const int W=1600,H=900;
+    static FirstEncounter encounter;
+    static double arrival;
+    static bool offered;
+    static readonly Vector2[] route={
+        new Vector2(.60f,-21),new Vector2(.60f,-19.42f),new Vector2(-.60f,-18.10f),
+        new Vector2(-.60f,-16.45f),new Vector2(.72f,-13.2f),new Vector2(.72f,-11.2f),
+        new Vector2(0,-7),new Vector2(10,-7),new Vector2(10,14),new Vector2(16.85f,14),
+        new Vector2(16.85f,26.7f),new Vector2(18.75f,26.7f),new Vector2(18.75f,14),
+        new Vector2(22.2f,14),new Vector2(22.2f,23.4f),new Vector2(12.65f,23.4f),
+        new Vector2(22.2f,23.4f),new Vector2(22.2f,40),new Vector2(-22.2f,40),
+        new Vector2(-22.2f,31.6f),new Vector2(-17.54f,31.6f)};
+    static double ready,deadline;
+    static int shot,j,steps;
+    static R2Walker walker;
+    static string folder;
+    static R3WalkAudit(){EditorApplication.playModeStateChanged+=State;}
+    [MenuItem("Hanbit/R3/Walk and capture")]
+    public static void Run(){
+        if(EditorApplication.isPlayingOrWillChangePlaymode||EditorApplication.isCompiling)return;
+        var asset=AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneFile);
+        if(!asset)throw new FileNotFoundException(SceneFile);
+        var live=SceneManager.GetSceneByPath(SceneFile);if(live.IsValid() && live.isLoaded && live.isDirty)throw new InvalidOperationException("Save the scene first.");
+
+        var prior=EditorSceneManager.playModeStartScene;
+        SessionState.SetString(K+"prior",prior?AssetDatabase.GetAssetPath(prior):"");
+        string dir=Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Captures","Walk-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+        Directory.CreateDirectory(dir);
+        SessionState.SetString(K,dir);
+        EditorSceneManager.playModeStartScene=asset;
+        EditorApplication.isPlaying=true;
+    }
+    static void State(PlayModeStateChange state){
+        folder=SessionState.GetString(K,"");if(folder=="")return;
+        if(state==PlayModeStateChange.EnteredEditMode){
+            EditorApplication.update-=Tick;
+            SessionState.EraseString(K);
+            string path=SessionState.GetString(K+"prior","");
+            EditorSceneManager.playModeStartScene=path==""?null:AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
+            if(!File.Exists(Path.Combine(folder,"Report.txt")))return;
+            ZipFile.CreateFromDirectory(folder,folder+".zip",System.IO.Compression.CompressionLevel.Fastest,false);
+            Debug.Log("Audit: "+folder+".zip");
+            EditorUtility.RevealInFinder(folder+".zip");return;
+        }
+        if(state!=PlayModeStateChange.EnteredPlayMode)return;
+        ready=EditorApplication.timeSinceStartup+1.4;deadline=ready+240;
+        shot=j=steps=0;walker=null;encounter=null;arrival=0;offered=false;
+        EditorApplication.update-=Tick;EditorApplication.update+=Tick;
+    }
+    static void Log(string s){File.AppendAllText(Path.Combine(folder,"Report.txt"),s+Environment.NewLine);Debug.Log(s);}
+    static void Stop(){EditorApplication.update-=Tick;EditorApplication.isPlaying=false;}
+    static void Tick(){
+        if(!EditorApplication.isPlaying){EditorApplication.update-=Tick;return;}
+        if(EditorApplication.timeSinceStartup<ready || EditorApplication.isPaused)return;
+        try{
+            if(EditorApplication.timeSinceStartup>deadline)throw new TimeoutException();
+            if(!walker){
+                var s=SceneManager.GetActiveScene();
+                Log(Application.dataPath+" | "+Application.unityVersion+" | "+s.path);
+                if(s.path!=SceneFile)throw new Exception("Wrong active scene");
+                walker=UnityEngine.Object.FindObjectOfType<R2Walker>();
+                if(!walker || !walker.eye || !walker.player)throw new Exception("Missing camera or controller");
+                walker.enabled=false;
+                Physics.SyncTransforms();
+                Vector3 p=walker.player.transform.position;
+                Log("START "+p.ToString("F4"));
+                if(Vector2.Distance(new Vector2(p.x,p.z),new Vector2(0,-27))>.3f)throw new Exception("Not at cave entrance");
+            }
+            if(!encounter)encounter=walker.GetComponent<FirstEncounter>();
+            if(!encounter || !encounter.Ready)throw new Exception("R3 sequence not initialized");
+            if(shot++==0){
+                Capture("01-Entrance",walker.eye.transform.position,new Vector3(0,1.88f,-22),65);return;
+            }
+            var body=walker.player.transform;
+            // Through the reveal use real elapsed time so the family can lead. Fast-forward the long walk only.
+            int limit=j<=6 ? 1 : 6;
+            for(int k=0;k<limit && j<route.Length;k++){
+                var p=body.position;var d=route[j]-new Vector2(p.x,p.z);
+                if(d.magnitude<.055f){
+                    var eye=walker.eye.transform.position;
+                    if(arrival==0){
+                        arrival=EditorApplication.timeSinceStartup;
+                        Log("Point "+j+" eye "+eye.ToString("F4"));
+                        if(j==0)Capture("02-Fossils",eye,new Vector3(.15f,1.02f,-18),65);
+                        if(j==3)Capture("03-Claws",eye,new Vector3(-.4f,1.45f,1),65);
+                        if(j==6)Capture("04-Hall",eye,new Vector3(0,2.48f,1),65);
+                        if(j==10)Capture("07-Stairs",eye,new Vector3(18.75f,3,20),65);
+                    }
+                    double elapsed=EditorApplication.timeSinceStartup-arrival;
+                    if(j==6){
+                        if(!encounter.MetRex || elapsed<2.5)return;
+                        if(!offered){
+                            Capture("05-Greeting",eye,new Vector3(-3.6f,2.1f,-1),65);
+                            encounter.Feed();encounter.Measure();offered=true;return;
+                        }
+                        if(!encounter.Ate || elapsed<5.2)return;
+                        if(!encounter.Roared){
+                            Capture("06-Scale",eye,new Vector3(0,1.2f,0),65);
+                            encounter.Roar();encounter.Measure();
+                        }
+                    }
+                    if(j==15 || j==20){
+                        bool lower=j==15;
+                        if(elapsed<2 || !(lower?encounter.MetA:encounter.MetB))return;
+                        if(Mathf.Abs(eye.y-(lower?6.52f:11.184f))>.10f)throw new Exception("Height mismatch");
+                        Capture(lower?"08-Diplodocus":"09-Titan",eye,
+                            lower?new Vector3(11.3f,6.52f,20.3f):new Vector3(-16.2f,11.18f,33.9f),65);
+                    }
+                    steps=0;j++;arrival=0;return;
+                }
+                Vector3 dir=new Vector3(d.x,0,d.y).normalized;
+                body.rotation=Quaternion.LookRotation(dir);
+                float dt=j<=6 ? Mathf.Clamp(Time.unscaledDeltaTime,.002f,.045f) : 1f/60;
+                walker.Walk(dir,Mathf.Min(dt,d.magnitude/walker.MoveSpeed));
+                if(++steps>6500){
+                    Capture("Blocked",walker.eye.transform.position,walker.eye.transform.position+dir,65);
+                    throw new Exception("Blocked toward "+j+" at "+p.ToString("F4"));
+                }
+            }
+            if(j==route.Length){
+                if(!encounter.MetRex || !encounter.Ate || !encounter.Measured || !encounter.Roared ||
+                   !encounter.MetA || !encounter.MetB)throw new Exception("Incomplete sequence");
+                Log("PASS: entrance, cave, feeding, call, scale, platforms A and B");Stop();
+            }
+        }catch(Exception ex){Log("FAILED: "+ex);Stop();}
+    }
+    static void Capture(string file,Vector3 at,Vector3 goal,float angle){
+        Camera cam=walker.eye;
+        var t=cam.transform;var p=t.localPosition;var q=t.localRotation;
+        var prior=cam.targetTexture;var prev=RenderTexture.active;float oldFov=cam.fieldOfView;
+        var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32);
+        var cur=new Texture2D(W,H,TextureFormat.RGB24,false);
+
+        try{
+            t.position=at;t.LookAt(goal);cam.fieldOfView=angle;
+            cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;
+            cur.ReadPixels(new Rect(0,0,W,H),0,0);cur.Apply();
+            File.WriteAllBytes(Path.Combine(folder,file+"-now.png"),cur.EncodeToPNG());
+        }finally{
+            cam.targetTexture=prior;RenderTexture.active=prev;cam.fieldOfView=oldFov;
+            t.localPosition=p;t.localRotation=q;RenderTexture.ReleaseTemporary(rt);
+            UnityEngine.Object.Destroy(cur);
+        }
+    }
+}
+}

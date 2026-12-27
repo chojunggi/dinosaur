@@ -16,8 +16,9 @@ public sealed class R2Walker : MonoBehaviour {
         if(probe && probe.enabled && probe.gameObject.activeInHierarchy && QualitySettings.realtimeReflectionProbes &&
            probe.mode==UnityEngine.Rendering.ReflectionProbeMode.Realtime)probe.RenderProbe();
     }
+    public float MoveSpeed {get;set;}=3.4f;
     public void Walk(Vector3 direction,float dt){
-        player.Move(Vector3.ClampMagnitude(direction,1)*3.4f*dt);
+        player.Move(Vector3.ClampMagnitude(direction,1)*MoveSpeed*dt);
         player.Move(-up*5*dt);
     }
     void Update(){
