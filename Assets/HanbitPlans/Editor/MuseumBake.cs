@@ -32,7 +32,9 @@ public sealed class MuseumBake {
         EditorApplication.delayCall+=DefaultPlay;
     }
     static void DefaultPlay(){
-        if(EditorApplication.isPlayingOrWillChangePlaymode || !string.IsNullOrEmpty(SessionState.GetString("HanbitPlans.Trial","")))return;
+        if(EditorApplication.isPlayingOrWillChangePlaymode ||
+           !string.IsNullOrEmpty(SessionState.GetString("HanbitPlans.Trial","")) ||
+           !string.IsNullOrEmpty(SessionState.GetString("Hanbit.Audit.Run","")))return;
         if(EditorApplication.isCompiling || EditorApplication.isUpdating){EditorApplication.delayCall+=DefaultPlay;return;}
         bool current=EditorPrefs.GetBool(Preference,false);
         var start=AssetDatabase.LoadAssetAtPath<SceneAsset>(Walkthrough);

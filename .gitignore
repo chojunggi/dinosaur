@@ -28,3 +28,7 @@
 .env.*
 .DS_Store
 Thumbs.db
+
+# Local Unity walk comparison output
+/Captures/Walk-*/
+/Captures/Walk-*.zip

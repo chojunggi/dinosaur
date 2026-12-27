@@ -23,3 +23,11 @@
 - [realistic-person](https://mint.gg/free-3d-models/realistic-person)
 - [realistic-boy](https://mint.gg/free-3d-models/realistic-boy)
 - [young-girl-character](https://mint.gg/free-3d-models/young-girl-character)
+
+## 자동 보행과 전후 촬영
+
+1. Unity 컴파일이 끝난 뒤 편집 모드에서 **Hanbit → Plans → Walk and compare**를 선택합니다. 별도 패키지, 외부 서버, MCP 연결은 필요 없습니다.
+2. 자동으로 Play 모드에 들어갑니다. 메뉴를 누른 뒤에는 조작하지 않고 종료까지 기다립니다. 일반 Play는 수동 관람용입니다.
+3. 프로젝트의 `Captures/Walk-날짜-시간.zip`이 파일 탐색기에 표시됩니다. `Report.txt`에서 PASS, FAILED 또는 INCOMPLETE를 확인하세요.
+
+`Compare-*.jpg` 8장은 왼쪽에 이전 촬영본의 개선 후 화면, 오른쪽에 현재 고정 카메라 화면을 담습니다. `*-now.png`는 이번 촬영 원본입니다. 고정 구도 촬영 뒤 실제 캐릭터 이동 코드로 15개 경유점을 통과하며, 두 전망대에 도착하면 각각 `Walk-Diplodocus-now.png`와 `Walk-Titan-now.png`를 저장합니다. 고정 구도 사진만으로 보행 통과를 판정하지 않습니다.
