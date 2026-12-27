@@ -23,8 +23,9 @@ public sealed class MuseumBake {
     static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
 
     public const string Walkthrough="Assets/HanbitWalkthrough/HanbitCave.unity";
+    const string R2Scene="Assets/HanbitR2/HanbitR2.unity";
     const string CurrentSceneMenu="Hanbit/Plans/Play the currently open scene";
-    static string Preference=>"Hanbit.CurrentScene."+Application.dataPath;
+    static string Preference=>"Hanbit.R2.CurrentScene."+Application.dataPath;
 
     [InitializeOnLoadMethod]
     static void SetupPlay(){
@@ -34,11 +35,12 @@ public sealed class MuseumBake {
     static void DefaultPlay(){
         if(EditorApplication.isPlayingOrWillChangePlaymode ||
            !string.IsNullOrEmpty(SessionState.GetString("HanbitPlans.Trial","")) ||
+           !string.IsNullOrEmpty(SessionState.GetString("Hanbit.R2.Run","")) ||
            !string.IsNullOrEmpty(SessionState.GetString("Hanbit.Audit.Run","")))return;
         if(EditorApplication.isCompiling || EditorApplication.isUpdating){EditorApplication.delayCall+=DefaultPlay;return;}
         bool current=EditorPrefs.GetBool(Preference,false);
-        var start=AssetDatabase.LoadAssetAtPath<SceneAsset>(Walkthrough);
-        if(!start){Debug.LogError("Missing museum scene "+Walkthrough);return;}
+        var start=AssetDatabase.LoadAssetAtPath<SceneAsset>(R2Scene);
+        if(!start){Debug.LogError("Missing museum scene "+R2Scene);return;}
         EditorSceneManager.playModeStartScene=current?null:start;
         Menu.SetChecked(CurrentSceneMenu,current);
     }
@@ -47,6 +49,11 @@ public sealed class MuseumBake {
         if(EditorApplication.isPlayingOrWillChangePlaymode)return;
         EditorPrefs.SetBool(Preference,!EditorPrefs.GetBool(Preference,false));
         DefaultPlay();
+    }
+    [MenuItem("Hanbit/R2/Open museum")]
+    static void OpenR2(){
+        if(SceneManager.GetActiveScene().path!=R2Scene && CanReplaceCurrent())
+            EditorSceneManager.OpenScene(R2Scene,OpenSceneMode.Single);
     }
     [MenuItem("Hanbit/Plans/Open editable museum")]
     static void Open(){

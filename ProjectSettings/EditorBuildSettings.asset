@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/HanbitR2/HanbitR2.unity
+    guid: f00e0d7865e059db69426dceb2ee6d4d
+  - enabled: 1
     path: Assets/HanbitWalkthrough/HanbitCave.unity
     guid: d833e08efcc2508aad971f5b5e39cdaf
   - enabled: 1
