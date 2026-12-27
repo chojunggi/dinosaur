@@ -98,7 +98,10 @@ public static class R3WalkAudit {
                             if(!encounter.DoorClosed)throw new Exception("Door opened before 3m");
                             Capture("03a-Closed",eye,new Vector3(0,1.05f,-12),65);
                         }
-                        if(j==6)Capture("04-Hall",eye,new Vector3(0,2.48f,1),65);
+                        if(j==6){
+                            if(!encounter.Uncovered)throw new Exception("E01 curtain still down");
+                            Capture("04-Hall",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
+                        }
                         if(j==10)Capture("07-Stairs",eye,new Vector3(18.75f,3,20),65);
                     }
                     double elapsed=EditorApplication.timeSinceStartup-arrival;
@@ -107,7 +110,8 @@ public static class R3WalkAudit {
                             if(elapsed>10)throw new Exception("D02 failed to open");
                             return;
                         }
-                        Capture("03b-Claws",eye,new Vector3(0,1.05f,-12),65);
+                        if(!encounter.LegsOnly)throw new Exception("D02 early reveal");
+                        Capture("03b-Claws",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
                         Log("D02 open and threshold released");
                     }
                     if(j==6){

@@ -8,6 +8,13 @@ public sealed class FirstEncounter : MonoBehaviour {
     [Header("Rev C • D02")]
     [SerializeField] Transform leftLeaf, leftTrim, rightLeaf, rightTrim;
     [SerializeField] BoxCollider threshold;
+    [SerializeField] Transform curtain, braid;
+    Vector3 clothScale, braidScale;
+    float initialFov;
+    bool passed;
+    public bool LegsOnly => DoorOpen && curtain.gameObject.activeSelf &&
+                            curtain.localScale==clothScale && braid.localScale==braidScale;
+    public bool Uncovered => !curtain.gameObject.activeSelf && !braid.gameObject.activeSelf;
     float opening;
     Quaternion leftRest,rightRest;
     public bool DoorOpen => opening>=1f && !threshold.enabled;
@@ -111,6 +118,9 @@ public sealed class FirstEncounter : MonoBehaviour {
         adult=Bind(visitors.Find("Guide man"),0);child=Bind(visitors.Find("Guide boy"),0);
         if(!leftLeaf || !rightLeaf || !leftTrim || !rightTrim || !threshold)
             throw new System.InvalidOperationException("R3 D02 door references missing");
+        if(!curtain || !braid)throw new System.InvalidOperationException("Missing E01 reveal");
+        clothScale=curtain.localScale;braidScale=braid.localScale;
+        initialFov=walk.eye.fieldOfView;
         leftRest=leftLeaf.localRotation;rightRest=rightLeaf.localRotation;
         guideZ=adult.t.position.z;
         foreach(Transform t in visitors)
@@ -171,9 +181,31 @@ public sealed class FirstEncounter : MonoBehaviour {
         }
         var clip=AudioClip.Create("Encounter "+type,data.Length,1,rate,false);clip.SetData(data,0);return clip;
     }
+    // The cloth is just behind the rail. Its hem masks the jaw and arms even
+    // when looking sideways. Only lift after the child crosses the threshold.
+    void FrameFirstVisit(float z){
+        if(passed)return;
+        float offset=z-threshold.transform.position.z;
+        float lift=DoorOpen ? Ease(.3f,3.35f,offset):0f;
+        var scale=new Vector3(1,Mathf.Lerp(1,.015f,lift),1);
+        curtain.localScale=Vector3.Scale(clothScale,scale);
+        braid.localScale=Vector3.Scale(braidScale,scale);
+        bool down=lift<1;
+        if(curtain.gameObject.activeSelf!=down){
+            curtain.gameObject.SetActive(down);
+            braid.gameObject.SetActive(down);
+        }
+        // Keep headset projection and tracking intact. No camera lock on desktop or touch.
+        if(!walk.eye.stereoEnabled){
+            float focus=Ease(-7,-3,offset)*(1-Ease(.3f,4.8f,offset));
+            walk.eye.fieldOfView=Mathf.Lerp(initialFov,Mathf.Min(25f,initialFov),focus);
+            if(focus>0 || !walk.enabled)walk.FramePitch(13f*focus);
+        }
+        if(offset>=4.8f && DoorOpen)passed=true;
+    }
     static float PathX(float z){
-        if(z< -21)return Mathf.Lerp(-1.51f,-.4f,Ease(-29,-21,z));
-        return Mathf.Lerp(-.4f,-1.55f,Ease(-11.2f,-5,z));
+        if(z< -21)return Mathf.Lerp(-1.51f,-.72f,Ease(-29,-21,z));
+        return Mathf.Lerp(-.72f,-1.55f,Ease(-11.2f,-5,z));
     }
     void Family(Vector3 p,float dt){
         float prev=guideZ;
@@ -205,6 +237,7 @@ public sealed class FirstEncounter : MonoBehaviour {
         if(!breathed && p.z> -22){breathed=true;sound.PlayOneShot(breath,.29f);}
         if(!stomped && p.z> -17){stomped=true;sound.PlayOneShot(foot,.54f);}
         OpenPassage(p,Time.deltaTime);
+        FrameFirstVisit(p.z);
         Family(p,dt);
         blend=Mathf.MoveTowards(blend,Ease(-13,-8,p.z),dt*.75f);reveal.intensity=blend*1.48f;
         near=p.z>=-8.3f && p.z< -2.8f && Mathf.Abs(p.x)<7.5f && p.y<1;

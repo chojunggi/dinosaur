@@ -21,6 +21,10 @@ public sealed class R2Walker : MonoBehaviour {
         player.Move(Vector3.ClampMagnitude(direction,1)*MoveSpeed*dt);
         player.Move(-up*5*dt);
     }
+    // Compose the museum cue with the visitor's drag, without accumulating pitch.
+    public void FramePitch(float degrees){
+        eye.transform.localRotation=viewAtStart*Quaternion.Euler(pitch+degrees,0,0);
+    }
     void Update(){
         var delta=Vector2.zero;
         if(Input.touchCount==0){
