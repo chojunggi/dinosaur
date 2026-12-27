@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/HanbitWalkthrough/HanbitCave.unity
+    guid: d833e08efcc2508aad971f5b5e39cdaf
+  - enabled: 1
     path: Assets/HanbitMuseum/Generated_2/MuseumHall.unity
     guid: 74230250249d7534198f2967a872acf7
   m_configObjects: {}

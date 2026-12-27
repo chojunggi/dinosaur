@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 namespace HanbitPlans {
 [InitializeOnLoad]
 public static class CheckMuseum {
-    const string ScenePath="Assets/HanbitPlans/Exhibition/HanbitEditable.unity";
+    const string ScenePath=MuseumBake.Walkthrough;
     const string Key="HanbitPlans.Trial";
     static double ready;
     static CheckMuseum(){EditorApplication.playModeStateChanged+=Changed;}
@@ -26,7 +26,6 @@ public static class CheckMuseum {
     [MenuItem("Hanbit/Plans/Create and verify")]
     public static void Both(){
         if(EditorApplication.isPlayingOrWillChangePlaymode||EditorApplication.isCompiling)return;
-        MuseumBake.Create();
         Run();
     }
     static void Positions(MuseumWalker w,bool write,string phase){
@@ -61,7 +60,7 @@ public static class CheckMuseum {
         if(source.isLoaded&&source.isDirty)throw new Exception("Save the editable scene first.");
         File.WriteAllText(Report,DateTime.Now.ToString("s")+Environment.NewLine);
         string temp=AssetDatabase.GenerateUniqueAssetPath("Assets/HanbitPlans/Trial.unity");
-        if(!AssetDatabase.CopyAsset(ScenePath,temp))throw new Exception("Create editable scene first.");
+        if(!AssetDatabase.CopyAsset(ScenePath,temp))throw new Exception("Could not copy the walkthrough scene.");
         var scene=EditorSceneManager.OpenScene(temp,OpenSceneMode.Additive);
         try{
             Positions(Driver(scene),true,"Edit");

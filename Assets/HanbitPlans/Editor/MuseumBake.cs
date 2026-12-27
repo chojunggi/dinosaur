@@ -22,18 +22,35 @@ public sealed class MuseumBake {
     static Transform[] Children(Transform t)=>t.Cast<Transform>().ToArray();
     static void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
 
-    // Background import may only use an additive scene. Explicit menu actions
-    // use Single so they never depend on activating an untitled additive scene.
+    public const string Walkthrough="Assets/HanbitWalkthrough/HanbitCave.unity";
+    const string CurrentSceneMenu="Hanbit/Plans/Play the currently open scene";
+    static string Preference=>"Hanbit.CurrentScene."+Application.dataPath;
+
     [InitializeOnLoadMethod]
-    static void FirstImport(){
+    static void SetupPlay(){
         if(Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess())return;
-        EditorApplication.delayCall+=()=>{
-            if(EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling ||
-                EditorApplication.isUpdating || Directory.Exists(Output) ||
-                SessionState.GetBool("HanbitPlans.tried",false))return;
-            SessionState.SetBool("HanbitPlans.tried",true);
-            Build(true);
-        };
+        EditorApplication.delayCall+=DefaultPlay;
+    }
+    static void DefaultPlay(){
+        if(EditorApplication.isPlayingOrWillChangePlaymode || !string.IsNullOrEmpty(SessionState.GetString("HanbitPlans.Trial","")))return;
+        if(EditorApplication.isCompiling || EditorApplication.isUpdating){EditorApplication.delayCall+=DefaultPlay;return;}
+        bool current=EditorPrefs.GetBool(Preference,false);
+        var start=AssetDatabase.LoadAssetAtPath<SceneAsset>(Walkthrough);
+        if(!start){Debug.LogError("Missing museum scene "+Walkthrough);return;}
+        EditorSceneManager.playModeStartScene=current?null:start;
+        Menu.SetChecked(CurrentSceneMenu,current);
+    }
+    [MenuItem(CurrentSceneMenu)]
+    static void TogglePlay(){
+        if(EditorApplication.isPlayingOrWillChangePlaymode)return;
+        EditorPrefs.SetBool(Preference,!EditorPrefs.GetBool(Preference,false));
+        DefaultPlay();
+    }
+    [MenuItem("Hanbit/Plans/Open editable museum")]
+    static void Open(){
+        if(EditorApplication.isPlayingOrWillChangePlaymode)return;
+        if(SceneManager.GetActiveScene().path!=Walkthrough && CanReplaceCurrent())
+            EditorSceneManager.OpenScene(Walkthrough,OpenSceneMode.Single);
     }
 
     static bool CanReplaceCurrent(){
@@ -47,14 +64,14 @@ public sealed class MuseumBake {
         return true;
     }
 
-    [MenuItem("Hanbit/Plans/Open editable museum")]
-    static void Open(){
+    [MenuItem("Hanbit/Plans/Legacy/Open local exhibition")]
+    static void OpenLegacy(){
         if(!File.Exists(ScenePath)){Create();return;}
         if(SceneManager.GetActiveScene().path==ScenePath)return;
         if(CanReplaceCurrent())EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
     }
 
-    [MenuItem("Hanbit/Plans/1 Create editable museum")]
+    [MenuItem("Hanbit/Plans/Legacy/Create local exhibition")]
     public static void Create(){
         if(File.Exists(ScenePath)){
             Selection.activeObject=AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
