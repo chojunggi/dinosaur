@@ -13,7 +13,7 @@ public static class R3WalkAudit {
     const int W=1600,H=900;
     static FirstEncounter encounter;
     static double arrival;
-    static bool offered;
+    static bool offered,compareEntrance;
     static readonly Vector2[] route={
         new Vector2(0,-23),new Vector2(0,-21.5f),new Vector2(0,-17),
         new Vector2(0,-15.14f),new Vector2(0,-14.9f),new Vector2(0,-12.30f),
@@ -28,7 +28,10 @@ public static class R3WalkAudit {
     static string folder;
     static R3WalkAudit(){EditorApplication.playModeStateChanged+=State;}
     [MenuItem("Hanbit/R3/Walk and capture")]
-    public static void Run(){
+    public static void Run(){Begin(false);}
+    [MenuItem("Hanbit/R3/Compare entrance walk")]
+    public static void CompareEntrance(){Begin(true);}
+    static void Begin(bool compare){
         if(EditorApplication.isPlayingOrWillChangePlaymode||EditorApplication.isCompiling)return;
         var asset=AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneFile);
         if(!asset)throw new FileNotFoundException(SceneFile);
@@ -38,6 +41,7 @@ public static class R3WalkAudit {
         SessionState.SetString(K+"prior",prior?AssetDatabase.GetAssetPath(prior):"");
         string dir=Path.Combine(Directory.GetParent(Application.dataPath).FullName,"Captures","Walk-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
         Directory.CreateDirectory(dir);
+        SessionState.SetBool(K+"compare",compare);
         SessionState.SetString(K,dir);
         EditorSceneManager.playModeStartScene=asset;
         EditorApplication.isPlaying=true;
@@ -47,6 +51,7 @@ public static class R3WalkAudit {
         if(state==PlayModeStateChange.EnteredEditMode){
             EditorApplication.update-=Tick;
             SessionState.EraseString(K);
+            SessionState.EraseBool(K+"compare");
             string path=SessionState.GetString(K+"prior","");
             EditorSceneManager.playModeStartScene=path==""?null:AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
             if(!File.Exists(Path.Combine(folder,"Report.txt")))return;
@@ -56,6 +61,7 @@ public static class R3WalkAudit {
         }
         if(state!=PlayModeStateChange.EnteredPlayMode)return;
         ready=EditorApplication.timeSinceStartup+1.4;deadline=ready+240;
+        compareEntrance=SessionState.GetBool(K+"compare",false);
         shot=j=steps=0;walker=null;encounter=null;arrival=0;offered=false;
         EditorApplication.update-=Tick;EditorApplication.update+=Tick;
     }
@@ -81,6 +87,7 @@ public static class R3WalkAudit {
             if(!encounter)encounter=walker.GetComponent<FirstEncounter>();
             if(!encounter || !encounter.Ready)throw new Exception("R3 sequence not initialized");
             if(shot++==0){
+                if(compareEntrance){CaptureView("01-Entrance");return;}
                 Capture("01-Entrance",walker.eye.transform.position,new Vector3(0,4.96f,-22),54);return;
             }
             var body=walker.player.transform;
@@ -93,18 +100,25 @@ public static class R3WalkAudit {
                     if(arrival==0){
                         arrival=EditorApplication.timeSinceStartup;
                         Log("Point "+j+" eye "+eye.ToString("F4"));
-                        if(j==1)Capture("02-Fossils",eye,new Vector3(0,2.33f,-12),65);
+                        if(j==1){
+                            if(compareEntrance)CaptureView("02-Fossils");
+                            else Capture("02-Fossils",eye,new Vector3(0,2.33f,-12),65);
+                        }
                         if(j==3){
                             if(!encounter.DoorClosed)throw new Exception("Door opened before 3m");
-                            Capture("03a-Closed",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
+                            CaptureView("03a-Closed");
                         }
                         if(j==5){
+                            CaptureReveal("03c-Threshold");
                             CheckVault(eye);
-                            Capture("03c-Threshold",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
                         }
                         if(j==6){
                             if(Mathf.Abs(eye.y-1.10f)>.09f)throw new Exception("Incorrect hall floor height");
-                            Capture("04-Hall",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
+                            CaptureReveal("04-Hall");
+                            if(compareEntrance){
+                                Log("PASS: entrance to hall, both vault checks, before and after captures");
+                                Stop();return;
+                            }
                         }
                         if(j==10)Capture("07-Stairs",eye,new Vector3(18.75f,3,20),65);
                     }
@@ -114,8 +128,8 @@ public static class R3WalkAudit {
                             if(elapsed>10)throw new Exception("D02 failed to open");
                             return;
                         }
+                        CaptureReveal("03b-Claws");
                         CheckVault(eye);
-                        Capture("03b-Claws",eye,eye+walker.eye.transform.forward,walker.eye.fieldOfView);
                         Log("D02 open and threshold released");
                     }
                     if(j==6){
@@ -198,22 +212,50 @@ public static class R3WalkAudit {
         }
         Log("Vault sightlines passed at "+eye.ToString("F3"));
     }
+    // Use the live player camera. Both frames are rendered in the same tick
+    // so that the player, moving guides, lighting and T. rex pose stay identical.
+    static void CaptureView(string file){
+        RenderPlayerCamera(file+"-now.png");
+    }
+    static void CaptureReveal(string file){
+        CaptureView(file);
+        if(!compareEntrance)return;
+        var rex=encounter.ExhibitRex;
+        Vector3 current=rex.localPosition;
+        Log(file+" local Z="+current.z+" reference Z=1 FOV="+walker.eye.fieldOfView);
+        try{
+            // Original 53edb94 R3 prefab placement; never write to the saved scene.
+            rex.localPosition=new Vector3(current.x,current.y,1f);
+            RenderPlayerCamera(file+"-before.png");
+        }finally{
+            rex.localPosition=current;
+        }
+    }
     static void Capture(string file,Vector3 at,Vector3 goal,float angle){
         Camera cam=walker.eye;
         var t=cam.transform;var p=t.localPosition;var q=t.localRotation;
-        var prior=cam.targetTexture;var prev=RenderTexture.active;float oldFov=cam.fieldOfView;
-        var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32);
-        var cur=new Texture2D(W,H,TextureFormat.RGB24,false);
-
+        float oldFov=cam.fieldOfView;
         try{
             t.position=at;t.LookAt(goal);cam.fieldOfView=angle;
+            CaptureView(file);
+        }finally{
+            cam.fieldOfView=oldFov;t.localPosition=p;t.localRotation=q;
+        }
+    }
+    static void RenderPlayerCamera(string filename){
+        Camera cam=walker.eye;
+        var prior=cam.targetTexture;var prev=RenderTexture.active;
+        var rt=RenderTexture.GetTemporary(W,H,24,RenderTextureFormat.ARGB32);
+        Texture2D cur=null;
+        try{
+            cur=new Texture2D(W,H,TextureFormat.RGB24,false);
             cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;
             cur.ReadPixels(new Rect(0,0,W,H),0,0);cur.Apply();
-            File.WriteAllBytes(Path.Combine(folder,file+"-now.png"),cur.EncodeToPNG());
+            File.WriteAllBytes(Path.Combine(folder,filename),cur.EncodeToPNG());
         }finally{
-            cam.targetTexture=prior;RenderTexture.active=prev;cam.fieldOfView=oldFov;
-            t.localPosition=p;t.localRotation=q;RenderTexture.ReleaseTemporary(rt);
-            UnityEngine.Object.Destroy(cur);
+            cam.targetTexture=prior;RenderTexture.active=prev;
+            RenderTexture.ReleaseTemporary(rt);
+            if(cur)UnityEngine.Object.Destroy(cur);
         }
     }
 }
