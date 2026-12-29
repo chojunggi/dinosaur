@@ -17,4 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/HanbitMuseum/Generated_2/MuseumHall.unity
     guid: 74230250249d7534198f2967a872acf7
+  - enabled: 1
+    path: Assets/DigLab/CliffDig.unity
+    guid: 1323f59ce2137da47b2a9aaa1c06cab3
   m_configObjects: {}
+

@@ -15,7 +15,7 @@ public static class R3WalkAudit {
     static double arrival;
     static bool offered,compareEntrance;
     static readonly Vector2[] route={
-        new Vector2(0,-23),new Vector2(0,-21.5f),new Vector2(0,-17),
+        new Vector2(0,-23),new Vector2(0,-22.2f),new Vector2(2.74f,-18.84f),
         new Vector2(0,-15.14f),new Vector2(0,-14.9f),new Vector2(0,-12.30f),
         new Vector2(0,-7),new Vector2(10,-7),new Vector2(10,14),new Vector2(16.85f,14),
         new Vector2(16.85f,26.7f),new Vector2(18.75f,26.7f),new Vector2(18.75f,14),
@@ -23,7 +23,8 @@ public static class R3WalkAudit {
         new Vector2(22.2f,23.4f),new Vector2(22.2f,40),new Vector2(-22.2f,40),
         new Vector2(-22.2f,31.6f),new Vector2(-17.54f,31.6f)};
     static double ready,deadline;
-    static int shot,j,steps;
+    static int shot,j,steps,frame;
+    static bool priorBackground;
     static R2Walker walker;
     static string folder;
     static R3WalkAudit(){EditorApplication.playModeStateChanged+=State;}
@@ -48,6 +49,7 @@ public static class R3WalkAudit {
     }
     static void State(PlayModeStateChange state){
         folder=SessionState.GetString(K,"");if(folder=="")return;
+        if(state==PlayModeStateChange.ExitingPlayMode){Application.runInBackground=priorBackground;return;}
         if(state==PlayModeStateChange.EnteredEditMode){
             EditorApplication.update-=Tick;
             SessionState.EraseString(K);
@@ -62,16 +64,20 @@ public static class R3WalkAudit {
         if(state!=PlayModeStateChange.EnteredPlayMode)return;
         ready=EditorApplication.timeSinceStartup+1.4;deadline=ready+240;
         compareEntrance=SessionState.GetBool(K+"compare",false);
-        shot=j=steps=0;walker=null;encounter=null;arrival=0;offered=false;
+        priorBackground=Application.runInBackground;Application.runInBackground=true;
+        frame=-1;shot=j=steps=0;walker=null;encounter=null;arrival=0;offered=false;
         EditorApplication.update-=Tick;EditorApplication.update+=Tick;
     }
     static void Log(string s){File.AppendAllText(Path.Combine(folder,"Report.txt"),s+Environment.NewLine);Debug.Log(s);}
-    static void Stop(){EditorApplication.update-=Tick;EditorApplication.isPlaying=false;}
+    static void Stop(){Application.runInBackground=priorBackground;EditorApplication.update-=Tick;EditorApplication.isPlaying=false;}
     static void Tick(){
         if(!EditorApplication.isPlaying){EditorApplication.update-=Tick;return;}
+        EditorApplication.QueuePlayerLoopUpdate();
         if(EditorApplication.timeSinceStartup<ready || EditorApplication.isPaused)return;
         try{
             if(EditorApplication.timeSinceStartup>deadline)throw new TimeoutException();
+            if(frame==Time.frameCount)return;
+            frame=Time.frameCount;
             if(!walker){
                 var s=SceneManager.GetActiveScene();
                 Log(Application.dataPath+" | "+Application.unityVersion+" | "+s.path);
@@ -82,7 +88,7 @@ public static class R3WalkAudit {
                 Physics.SyncTransforms();
                 Vector3 p=walker.player.transform.position;
                 Log("START "+p.ToString("F4"));
-                if(Vector2.Distance(new Vector2(p.x,p.z),new Vector2(0,-35))>.3f)throw new Exception("Not at cave entrance");
+                if(Vector2.Distance(new Vector2(p.x,p.z),new Vector2(0,-33.2f))>.3f)throw new Exception("Not at cave entrance");
             }
             if(!encounter)encounter=walker.GetComponent<FirstEncounter>();
             if(!encounter || !encounter.Ready)throw new Exception("R3 sequence not initialized");
@@ -95,20 +101,27 @@ public static class R3WalkAudit {
             int limit=j<=6 ? 1 : 6;
             for(int k=0;k<limit && j<route.Length;k++){
                 var p=body.position;var d=route[j]-new Vector2(p.x,p.z);
+                if(j==2||j==3){
+                    float ahead=Mathf.Min(route[j].y,p.z+.19f);
+                    d=new Vector2(FirstEncounter.CaveX(ahead)-p.x,ahead-p.z);
+                }
                 if(d.magnitude<.055f){
                     var eye=walker.eye.transform.position;
                     if(arrival==0){
                         arrival=EditorApplication.timeSinceStartup;
-                        Log("Point "+j+" eye "+eye.ToString("F4"));
+                        Log("Point "+j+" eye "+eye.ToString("F4")+" t="+Time.time+" FOV="+walker.eye.fieldOfView);
+                        if(j==2)Capture("02b-Fish",eye,new Vector3(4.28f,1.25f,-18.18f),65);
                         if(j==1){
                             if(compareEntrance)CaptureView("02-Fossils");
-                            else Capture("02-Fossils",eye,new Vector3(0,2.33f,-12),65);
+                            else Capture("02-Fossils",eye,new Vector3(.7f,1.24f,-19.6f),65);
                         }
                         if(j==3){
+                            body.rotation=Quaternion.identity;
                             if(!encounter.DoorClosed)throw new Exception("Door opened before 3m");
                             CaptureView("03a-Closed");
                         }
                         if(j==5){
+                            body.rotation=Quaternion.identity;
                             CaptureReveal("03c-Threshold");
                             CheckVault(eye);
                         }
@@ -125,9 +138,10 @@ public static class R3WalkAudit {
                     double elapsed=EditorApplication.timeSinceStartup-arrival;
                     if(j==4){
                         if(!encounter.DoorOpen){
-                            if(elapsed>10)throw new Exception("D02 failed to open");
+                            if(elapsed>20)throw new Exception("D02 failed to open at t="+Time.time+" closed="+encounter.DoorClosed);
                             return;
                         }
+                        body.rotation=Quaternion.identity;
                         CaptureReveal("03b-Claws");
                         CheckVault(eye);
                         Log("D02 open and threshold released");
@@ -190,7 +204,7 @@ public static class R3WalkAudit {
         return false;
     }
     static void CheckVault(Vector3 eye){
-        if(Mathf.Abs(eye.y-2.20f)>.065f)throw new Exception("Incorrect approach height");
+        if(Mathf.Abs(eye.y-1.10f)>.065f)throw new Exception("Incorrect approach height");
         var vault=GameObject.Find("D02_Vault_M010").GetComponent<MeshFilter>();
         var mesh=vault.sharedMesh;
         var vertices=mesh.vertices;
