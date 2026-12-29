@@ -4,7 +4,9 @@ Unity 2022.3.62f3의 기본 렌더링 파이프라인을 사용합니다. 기존
 
 ## 열기
 
-- Unity Hub에서 Assets, Packages, ProjectSettings가 있는 프로젝트 폴더를 엽니다. 저장하지 않은 변경이 없는 기본 빈 씬에서는 기존 전시홀이 자동으로 열립니다. 전시홀 파일이 없을 때만 새로 생성합니다.
+- Unity Hub에서 프로젝트를 열면 변경 사항이 없는 기본 빈 씬에서 최신 HanbitR3 박물관이 열립니다. 다른 씬이 열려 있으면 Hanbit → R3 → Open museum을 선택하세요. Play 후 B → 발굴 가방에서 화석을 전시할 수 있습니다.
+
+### 이전 MuseumHall 전시홀
 - 기본 01 전시대에 티라노가 자동 배치됩니다. 기존 씬에서는 장면을 저장해 반영하세요. 골격만 보이면 Tools → Hanbit Museum → Install T-Rex를 실행하세요. 기존에 배치한 모델은 덮어쓰지 않습니다.
 - Unity에서 Tools → Hanbit Museum → Open or create hall을 선택합니다. 한 번 생성하면 Assets/HanbitMuseum/Generated/MuseumHall.unity에 씬이 저장됩니다. 수정한 씬은 저장한 뒤 다른 씬으로 이동하세요.
 - Build fresh copy는 새 Generated_2 등의 폴더에 별도 복사본을 생성합니다. 기존 프로젝트의 빌드 목록은 직접 관리하세요.

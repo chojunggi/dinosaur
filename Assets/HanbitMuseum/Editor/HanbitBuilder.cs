@@ -59,7 +59,10 @@ namespace HanbitMuseum.EditorTools
                 if(root.transform.childCount!=0 ||
                     !(root.name=="Main Camera" && root.GetComponent<Camera>() ||
                       root.name=="Directional Light" && root.GetComponent<Light>())) return;
-            if(File.Exists(SceneFile)) EditorSceneManager.OpenScene(SceneFile);
+            // Match the default Play scene in the full project. Standalone exports keep their hall.
+            const string currentMuseum = "Assets/HanbitR3/HanbitR3.unity";
+            if(File.Exists(currentMuseum)) EditorSceneManager.OpenScene(currentMuseum);
+            else if(File.Exists(SceneFile)) EditorSceneManager.OpenScene(SceneFile);
             else Build();
         }
         [MenuItem("Tools/Hanbit Museum/Open or create hall")]
